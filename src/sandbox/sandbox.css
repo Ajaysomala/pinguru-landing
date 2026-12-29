@@ -1,0 +1,101 @@
+/* Sandbox/testing UI — only loaded in non-production builds. */
+
+.pg-sandbox-banner {
+  position: sticky;
+  top: 0;
+  z-index: 55;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff7ed;
+  background: linear-gradient(100deg, #92400e 0%, #be185d 55%, #6d28d9 115%);
+  box-shadow: 0 10px 30px rgba(190, 24, 93, 0.35);
+}
+.pg-sandbox-banner a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.pg-sandbox-banner .pg-sandbox-env {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.pg-sandbox-card {
+  border: 1.5px dashed rgba(245, 158, 11, 0.65);
+  border-radius: 20px;
+  padding: 16px;
+  margin-top: 18px;
+  background: rgba(245, 158, 11, 0.07);
+  backdrop-filter: blur(14px);
+}
+.pg-sandbox-card h2,
+.pg-sandbox-card h3 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+.pg-sandbox-card p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--text-2, inherit);
+}
+.pg-sandbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pg-sandbox-result {
+  margin-top: 12px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pg-sandbox-result.is-ok {
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.1);
+}
+.pg-sandbox-result.is-error {
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  background: rgba(244, 63, 94, 0.1);
+}
+.pg-sandbox-grid {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .pg-sandbox-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.pg-sandbox-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.pg-sandbox-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}

@@ -10,6 +10,16 @@ import type { User } from './lib/types';
 import { SEO } from './components/SEO';
 import { ROUTE_SEO, FALLBACK_SEO } from './lib/seo';
 
+// Testing-tools UI exists only in non-production builds. The flag is a
+// build-time literal (vite.config.ts), so these dynamic imports and the
+// route below are dead-code-eliminated from production bundles.
+const SandboxBanner = __PG_NON_PRODUCTION_BUILD__
+  ? React.lazy(() => import('./sandbox/SandboxBanner'))
+  : null;
+const SandboxToolsPage = __PG_NON_PRODUCTION_BUILD__
+  ? React.lazy(() => import('./sandbox/SandboxToolsPage'))
+  : null;
+
 // Head tags for every route except /blog/:slug, which sets its own.
 const RouteSEO: React.FC = () => {
   const { pathname } = useLocation();
@@ -423,6 +433,11 @@ const App: React.FC = () => (
           <ToastProvider>
             <RouteSEO />
             <div className="aurora-bg" aria-hidden="true" />
+            {SandboxBanner && (
+              <React.Suspense fallback={null}>
+                <SandboxBanner />
+              </React.Suspense>
+            )}
             <CookieBanner />
             <Routes>
               {/* Public — landing renders immediately, never gated on the auth API */}
@@ -461,6 +476,9 @@ const App: React.FC = () => (
               <Route path="/settings"     element={<RequireAuth><Page><SettingsPage /></Page></RequireAuth>} />
               <Route path="/settings/profile" element={<RequireAuth><Page><SettingsProfileEditPage /></Page></RequireAuth>} />
               <Route path="/refund"       element={<RequireAuth><Page><RefundPage /></Page></RequireAuth>} />
+              {SandboxToolsPage && (
+                <Route path="/sandbox-tools" element={<RequireAuth><Page><SandboxToolsPage /></Page></RequireAuth>} />
+              )}
 
               {/* Fallback */}
               <Route path="*" element={<Page><NotFoundPage /></Page>} />

@@ -220,7 +220,12 @@ function notifyUnauthorized(path: string): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
 }
 
-async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
+type AuthFetchOptions = RequestInit & {
+  /** Public auth-style endpoints handle 401 themselves; don't flip global auth state. */
+  skipUnauthorizedEvent?: boolean;
+};
+
+async function authFetch(path: string, options: AuthFetchOptions = {}): Promise<Response> {
   const method = (options.method || 'GET').toUpperCase();
   const isStateChanging = !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method);
   const headers: Record<string, string> = {
@@ -247,7 +252,7 @@ async function authFetch(path: string, options: RequestInit = {}): Promise<Respo
       }
       throw new Error('Could not reach PinGuru servers. Please check your connection and try again.');
     }
-    if (res.status === 401) notifyUnauthorized(path);
+    if (res.status === 401 && !options.skipUnauthorizedEvent) notifyUnauthorized(path);
     return res;
   };
 
@@ -607,6 +612,8 @@ type CheckoutSession = {
   prefill_email?: string;
   plan?: string;
   billing_cycle?: string;
+  provider?: string;
+  pay_endpoint?: string;
 };
 
 export async function createPlanCheckout(
@@ -619,6 +626,8 @@ export async function createPlanCheckout(
   prefill_email: string;
   plan: string;
   billing_cycle: string;
+  provider: string;
+  pay_endpoint: string;
 }> {
   const res = await authFetch('/billing/create-checkout', {
     method: 'POST',
@@ -651,6 +660,8 @@ export async function createPlanCheckout(
     prefill_email: data?.prefill_email ?? '',
     plan: data?.plan ?? plan,
     billing_cycle: data?.billing_cycle ?? billingCycle,
+    provider: data?.provider ?? '',
+    pay_endpoint: data?.pay_endpoint ?? '',
   };
 }
 
@@ -775,6 +786,22 @@ export async function apiRequestBlob(path: string, options: RequestInit = {}): P
     throw new Error(asErrorMessage(data, `Failed to download file (${res.status})`));
   }
   return await res.blob();
+}
+
+/**
+ * Generic JSON request through the same timeout/CSRF/401 pipeline as every
+ * other call. Used by lazily-loaded feature modules so they don't need
+ * their own fetch plumbing. Throws an Error with `.status` on failure.
+ */
+export async function apiRequest(
+  path: string,
+  options: AuthFetchOptions = {},
+): Promise<Record<string, unknown>> {
+  const res = await authFetch(path, options);
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Request failed. Please try again.');
+  captureCsrfToken(data);
+  return data ?? {};
 }
 
 export async function exportContactsCsv(): Promise<Blob> {
