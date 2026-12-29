@@ -11,6 +11,8 @@ import { useAuth } from '../App';
 import { updateProfile, getPlanStatus } from '../lib/api';
 import type { PlanStatus } from '../lib/types';
 import { useToast } from '../context/ToastContext';
+import { storage } from '../lib/storage';
+import '../styles/settings.css';
 
 export const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,13 +28,9 @@ export const SettingsPage: React.FC = () => {
   const [email] = useState(user?.email || '');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Compliance state
-  const [enableSafetyBuffer, setEnableSafetyBuffer] = useState(true);
-  const [blockedKws, setBlockedKws] = useState<string[]>(['crypto', 'loan', 'gambling']);
-  const [newBlockedKw, setNewBlockedKw] = useState('');
-
   // Plan status
   const [planStatus, setPlanStatus] = useState<PlanStatus | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -43,11 +41,12 @@ export const SettingsPage: React.FC = () => {
   }, [user]);
 
   useEffect(() => {
-    getPlanStatus().then(setPlanStatus).catch(() => null);
+    getPlanStatus().then(setPlanStatus).catch((err: unknown) => setPlanError(err instanceof Error ? err.message : 'Could not load plan status.'));
   }, []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setIsSaving(true);
     try {
       await updateProfile({
@@ -59,27 +58,13 @@ export const SettingsPage: React.FC = () => {
       showToast('Profile information updated successfully.');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update profile';
-      showToast(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleAddBlockedKeyword = () => {
-    const trimmed = newBlockedKw.trim().toLowerCase();
-    if (trimmed && !blockedKws.includes(trimmed)) {
-      setBlockedKws([...blockedKws, trimmed]);
-      setNewBlockedKw('');
-      showToast(`Added "${trimmed}" to blocklist.`);
-    }
-  };
-
-  const handleRemoveBlockedKeyword = (kw: string) => {
-    setBlockedKws(blockedKws.filter((k) => k !== kw));
-    showToast(`Removed "${kw}" from blocklist.`);
-  };
-
-  const avatarUrl = user?.avatar_url || localStorage.getItem('pinguru_user_avatar') || null;
+  const avatarUrl = user?.avatar_url || storage.get('pinguru_user_avatar') || null;
   const initials = (displayName.slice(0, 2) || 'PG').toUpperCase();
 
   return (
@@ -98,7 +83,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* Settings Navigation Tabs */}
-      <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 p-1.5 rounded-2xl flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar backdrop-blur-md shadow-xs dark:shadow-xl">
+      <div role="tablist" aria-label="Settings sections" className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 p-1.5 rounded-2xl flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar backdrop-blur-md shadow-xs dark:shadow-xl">
         {[
           { id: 'profile', label: 'Workspace & Profile', icon: User },
           { id: 'compliance', label: 'Compliance & Safety', icon: ShieldCheck },
@@ -109,6 +94,9 @@ export const SettingsPage: React.FC = () => {
           return (
             <button
               key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
               className={`min-h-[40px] px-4 py-2 rounded-xl font-semibold transition-all flex items-center gap-2 whitespace-nowrap active:scale-95 shrink-0 cursor-pointer ${
                 isActive
@@ -116,7 +104,7 @@ export const SettingsPage: React.FC = () => {
                   : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-400 dark:text-zinc-500'}`} />
+              <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-400 dark:text-zinc-400'}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -145,7 +133,7 @@ export const SettingsPage: React.FC = () => {
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white tracking-tight">Profile Photo</h4>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400">Customized avatar visible to teammates and funnels.</p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400">Avatar saved on this device only for now.</p>
               </div>
             </div>
             <button
@@ -159,28 +147,28 @@ export const SettingsPage: React.FC = () => {
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
+              <label htmlFor="settings-display-name" className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
                 Display Name
               </label>
               <input
                 type="text"
-                value={displayName}
+                id="settings-display-name" autoComplete="name" value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="e.g. Alex Rivera"
-                className="w-full bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[42px] transition-all"
+                className="w-full bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[42px] transition-all"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
                   First Name
                 </label>
                 <input
                   type="text"
-                  value={firstName}
+                  id="settings-first-name" autoComplete="given-name" value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[42px] transition-all"
+                  className="w-full bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[42px] transition-all"
                 />
               </div>
               <div>
@@ -189,24 +177,24 @@ export const SettingsPage: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  value={lastName}
+                  id="settings-last-name" autoComplete="family-name" value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[42px] transition-all"
+                  className="w-full bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[42px] transition-all"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
+              <label htmlFor="settings-email" className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
                 Email Address
               </label>
               <input
                 type="email"
                 disabled
-                value={email}
-                className="w-full bg-slate-100 dark:bg-[#09090B]/50 border border-slate-200 dark:border-white/5 rounded-xl px-3.5 py-2.5 text-xs text-slate-500 dark:text-zinc-500 focus:outline-none min-h-[42px] cursor-not-allowed font-mono"
+                id="settings-email" autoComplete="email" value={email}
+                className="w-full bg-slate-100 dark:bg-[#09090B]/50 border border-slate-200 dark:border-white/5 rounded-xl px-3.5 py-2.5 text-xs text-slate-500 dark:text-zinc-400 focus:outline-none min-h-[42px] cursor-not-allowed font-mono"
               />
-              <span className="text-[10px] text-slate-500 dark:text-zinc-500 mt-1 block">
+              <span className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1 block">
                 Contact support to modify your account primary email.
               </span>
             </div>
@@ -225,86 +213,31 @@ export const SettingsPage: React.FC = () => {
         </form>
       )}
 
-      {/* Tab 2: Compliance & Safety */}
+      {/* Tab 2: Compliance & Safety — no backend endpoint exists yet, so
+          this is an honest explainer, not fake controls that "save". */}
       {activeTab === 'compliance' && (
-        <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-8 space-y-6 shadow-xs dark:shadow-xl backdrop-blur-md max-w-2xl">
+        <div role="tabpanel" className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-8 space-y-5 shadow-xs dark:shadow-xl backdrop-blur-md max-w-2xl">
           <div className="border-b border-slate-200 dark:border-white/5 pb-4">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">Instagram Community & Anti-Spam Compliance</h2>
-            <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">
-              Guarantees your account complies with Meta’s anti-spam rules and message frequency guidelines.
+            <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">Instagram Community &amp; Anti-Spam Compliance</h2>
+            <p className="text-sm text-slate-600 dark:text-zinc-400 mt-0.5">
+              How PinGuru keeps your account within Meta&apos;s messaging rules.
             </p>
           </div>
-
-          <div className="space-y-4">
-            {/* Safety Buffer Switch */}
-            <div className="p-4 bg-slate-50 dark:bg-[#09090B]/60 rounded-2xl border border-slate-200 dark:border-white/10 flex items-center justify-between gap-4">
-              <div>
-                <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Meta Rate-Limit Safety Buffer
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400 leading-normal">
-                  Automatically throttles auto-replies if incoming volume approaches Instagram hourly limits.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEnableSafetyBuffer(!enableSafetyBuffer)}
-                className="min-h-[44px] min-w-[52px] flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <div
-                  className={`w-12 h-6 flex items-center rounded-full p-1 transition-all ${
-                    enableSafetyBuffer 
-                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 justify-end shadow-[0_0_10px_rgba(99,102,241,0.4)]' 
-                      : 'bg-slate-300 dark:bg-white/10 justify-start'
-                  }`}
-                >
-                  <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
-                </div>
-              </button>
-            </div>
-
-            {/* Blocked Keywords List */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                Spam Keyword Blocklist (Never auto-reply if message contains):
-              </label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {blockedKws.map((kw) => (
-                  <span
-                    key={kw}
-                    className="inline-flex items-center gap-1.5 bg-rose-500/10 text-rose-600 dark:text-rose-300 border border-rose-500/20 px-3 py-1 rounded-xl text-xs font-mono font-semibold"
-                  >
-                    {kw}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveBlockedKeyword(kw)}
-                      className="text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 ml-1 text-sm font-bold min-w-[20px] min-h-[20px] flex items-center justify-center cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={newBlockedKw}
-                  onChange={(e) => setNewBlockedKw(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddBlockedKeyword())}
-                  placeholder="Add blocked keyword or phrase..."
-                  className="flex-1 bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[40px] transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddBlockedKeyword}
-                  className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold rounded-xl transition-all min-h-[40px] cursor-pointer"
-                >
-                  Add
-                </button>
-              </div>
-            </div>
+          <div className="p-4 bg-amber-500/10 border border-amber-500/40 rounded-2xl text-sm text-amber-800 dark:text-amber-200" role="status">
+            Custom blocklists and safety-buffer controls are not available yet — nothing you set here would be saved, so we don&apos;t pretend otherwise. They&apos;re on the roadmap.
           </div>
+          <ul className="space-y-3 text-sm text-slate-700 dark:text-zinc-300 list-disc pl-5">
+            <li>Automations only reply to user-initiated triggers (DMs, comments, story replies) inside Meta&apos;s 24-hour messaging window.</li>
+            <li>Outbound volume is rate-limited server-side to stay within Instagram hourly limits.</li>
+            <li>You can pause any rule instantly from the Rules page if a campaign needs to stop.</li>
+          </ul>
+          <button
+            type="button"
+            onClick={() => navigate('/rules')}
+            className="min-h-[44px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold rounded-xl cursor-pointer"
+          >
+            Review my automation rules
+          </button>
         </div>
       )}
 
@@ -324,27 +257,34 @@ export const SettingsPage: React.FC = () => {
             </button>
           </div>
 
+          {planError && (
+            <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-sm text-rose-700 dark:text-rose-300" role="alert">
+              Couldn&apos;t load live plan status ({planError}). Showing account details only.
+            </div>
+          )}
           <div className="p-4 bg-slate-50 dark:bg-[#09090B]/60 rounded-2xl border border-slate-200 dark:border-white/10 space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-zinc-400">Active Tier:</span>
-              <span className="font-bold text-cyan-600 dark:text-cyan-400 uppercase font-mono">
-                {planStatus?.current_plan || user?.plan || 'Free'} Plan
+              <span className="font-bold text-cyan-700 dark:text-cyan-400 uppercase font-mono">
+                {planStatus?.current_plan || user?.plan ? `${planStatus?.current_plan || user?.plan} Plan` : 'Unavailable'}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-zinc-400">DM Quota Limit:</span>
               <span className="font-sans text-slate-900 dark:text-white font-bold">
-                {String(planStatus?.current_plan || user?.plan || '').toLowerCase() === 'pro'
-                  ? 'Unlimited'
-                  : String(planStatus?.current_plan || user?.plan || '').toLowerCase() === 'starter'
-                    ? '15,000 / mo'
-                    : '500 / mo'}
+                {!planStatus && !user?.plan
+                  ? '—'
+                  : String(planStatus?.current_plan || user?.plan || '').toLowerCase() === 'pro'
+                    ? 'Unlimited'
+                    : String(planStatus?.current_plan || user?.plan || '').toLowerCase() === 'starter'
+                      ? '15,000 / mo'
+                      : '500 / mo'}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-zinc-400">Billing Cycle:</span>
               <span className="text-slate-900 dark:text-zinc-200 capitalize font-medium">
-                {planStatus?.current_billing_cycle || 'Monthly'}
+                {planStatus ? (planStatus.current_billing_cycle || 'Monthly') : '—'}
               </span>
             </div>
           </div>

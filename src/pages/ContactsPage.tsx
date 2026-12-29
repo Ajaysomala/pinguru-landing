@@ -39,14 +39,25 @@ const ContactsPage: React.FC = () => {
 
   const LIMIT = 20;
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadSeq = React.useRef(0);
   const load = useCallback(async (p: number) => {
+    const seq = ++loadSeq.current;
     setLoading(true);
-    const [data, s, ds] = await Promise.all([getContacts(p), getContactStats(), getDashboardStats()]);
-    setContacts(data.contacts);
-    setTotal(data.total);
-    setStats(s);
-    setDashboardStats(ds);
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const [data, s, ds] = await Promise.all([getContacts(p), getContactStats(), getDashboardStats()]);
+      if (seq !== loadSeq.current) return; // stale page response
+      setContacts(Array.isArray(data.contacts) ? data.contacts : []);
+      setTotal(data.total);
+      setStats(s);
+      setDashboardStats(ds);
+    } catch (err: unknown) {
+      if (seq !== loadSeq.current) return;
+      setLoadError(err instanceof Error ? err.message : 'Failed to load contacts. Please try again.');
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -66,7 +77,7 @@ const ContactsPage: React.FC = () => {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to export contacts CSV');
+      setLoadError(err instanceof Error ? err.message : 'Failed to export contacts CSV');
     } finally {
       setIsExporting(false);
     }
@@ -79,8 +90,10 @@ const ContactsPage: React.FC = () => {
     load(p);
   };
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   const triggerLabel = (t?: string) => {
     if (!t) return '—';
@@ -113,31 +126,31 @@ const ContactsPage: React.FC = () => {
           <h1 className="pg-surface-title">Contacts</h1>
           <p className="pg-surface-subtitle">Track every Instagram conversation your automations create and understand where your best leads enter.</p>
         </div>
-        <span className="contacts-v6-chip">{stats?.total ?? 0} total · {stats?.limit ?? '∞'} limit ({plan})</span>
+        <span className="contacts-v6-chip">{stats ? `${stats.total} total · ${stats.limit ?? '∞'} limit (${plan})` : 'Loading totals…'}</span>
       </section>
 
       <section className="contacts-v6-stats">
         <article className="contacts-v6-stat-card">
-          <p className="value">{stats?.total ?? 0}</p>
+          <p className="value">{stats ? stats.total : '—'}</p>
           <p className="label">Total contacts</p>
         </article>
         <article className="contacts-v6-stat-card">
           <p className="value">{newThisWeek}</p>
-          <p className="label">New this week</p>
+          <p className="label">New this week (this page)</p>
           <p className="trend up">Last 7 days</p>
         </article>
         <article className="contacts-v6-stat-card">
           <p className="value">{Math.max(totalDmsToContacts, dmsSentThisMonth)}</p>
-          <p className="label">Total DMs to contacts</p>
+          <p className="label">DMs to contacts (this page)</p>
         </article>
       </section>
 
       <section className="contacts-v6-filters">
         <div className="contacts-v6-search">
           <Search size={16} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by username, ID, or email..." />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Filter contacts on this page" placeholder="Filter this page by username, ID, or email..." />
         </div>
-        <select value={triggerFilter} onChange={(e) => setTriggerFilter(e.target.value)}>
+        <select aria-label="Filter by trigger type" value={triggerFilter} onChange={(e) => setTriggerFilter(e.target.value)}>
           <option value="all">All triggers</option>
           <option value="keyword">Keyword</option>
           <option value="comment">Comment</option>
@@ -171,6 +184,13 @@ const ContactsPage: React.FC = () => {
             {loading ? (
               <tr>
                 <td colSpan={5} className="contacts-v6-empty">Loading contacts...</td>
+              </tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan={5} className="contacts-v6-empty" role="alert">
+                  {loadError}{' '}
+                  <button type="button" onClick={() => load(page)} className="underline font-semibold min-h-[40px] px-2 cursor-pointer">Retry</button>
+                </td>
               </tr>
             ) : filteredContacts.length === 0 ? (
               <tr>
@@ -212,8 +232,8 @@ const ContactsPage: React.FC = () => {
         <div className="contacts-v6-pagination">
           <p>Showing {(page - 1) * LIMIT + 1}-{Math.min(page * LIMIT, total)} of {total}</p>
           <div>
-            <button onClick={() => handlePage(page - 1)} disabled={page === 1}><ChevronLeft size={16} /></button>
-            <button onClick={() => handlePage(page + 1)} disabled={page === totalPages}><ChevronRight size={16} /></button>
+            <button type="button" aria-label="Previous page" onClick={() => handlePage(page - 1)} disabled={page === 1 || loading}><ChevronLeft size={16} /></button>
+            <button type="button" aria-label="Next page" onClick={() => handlePage(page + 1)} disabled={page === totalPages || loading}><ChevronRight size={16} /></button>
           </div>
         </div>
       )}

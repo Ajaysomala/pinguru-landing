@@ -644,3 +644,132 @@ table {
 .pg-surface-hero {
   overflow: hidden;
 }
+
+/* ============================================================
+   Frontend audit fixes (2026-12-29) — mobile, a11y, contrast.
+   Appended last so these win over earlier section styles.
+   ============================================================ */
+
+/* Contrast: muted text must pass 4.5:1 on its background in both themes. */
+:root { --color-muted: #94A3B8; --text-muted: #94A3B8; }
+[data-theme="light"], .light { --color-muted: #52637A; --text-muted: #52637A; }
+
+/* Cookie banner: below modal (z-50) and toast, above page content;
+   on mobile it sits above the bottom nav instead of covering it. */
+.pg-cookie-banner { z-index: 40 !important; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.pg-cookie-btn { min-height: 44px; }
+@media (max-width: 767px) {
+  .pg-cookie-banner { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; }
+  .pg-cookie-actions { flex-wrap: wrap; }
+  .pg-cookie-btn { flex: 1 1 auto; }
+}
+
+/* Previously-dead utility classes now defined. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.safe-area-inset-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@keyframes pgAnimateIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.animate-in { animation: pgAnimateIn 0.2s ease-out both; }
+
+/* Anchors must not hide under the sticky landing nav. */
+section[id], div[id] { scroll-margin-top: 88px; }
+html { scroll-padding-top: 88px; }
+
+/* iOS Safari zooms into inputs under 16px — keep form controls at 16px
+   on small screens regardless of the small-text design tokens. */
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px !important; }
+  .otp-input { font-size: 1.25rem !important; }
+}
+
+/* OTP inputs must fit a 360px viewport (6 boxes + gaps + card padding). */
+.otp-container { max-width: 100%; }
+.otp-input { width: min(52px, calc((100vw - 148px) / 6)) !important; min-width: 36px; }
+@media (max-width: 400px) {
+  .auth-verify-card { padding: 24px 18px 20px; }
+  .auth-screen-verify { padding: 16px 12px; }
+  .otp-container { gap: 6px; }
+  .otp-input { width: min(44px, calc((100vw - 96px) / 6)) !important; height: 52px; }
+}
+.auth-verify-email { overflow-wrap: anywhere; }
+
+/* Reveal-on-scroll can never leave content invisible: if the observer
+   never fires (JS hiccup, reduced motion, print), CSS reveals anyway. */
+.reveal-item { animation: pgRevealFallback 0.01s linear 1.6s forwards; }
+.reveal-item.revealed { animation: none; }
+@keyframes pgRevealFallback { to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-item { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
+}
+
+/* Reduced motion: kill infinite/ambient animation everywhere, not just
+   the sections that remembered to opt in. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  html { scroll-behavior: auto; }
+}
+
+/* Blog: featured post collapses, grid fits 360px, search readable in
+   both themes, CTA text visible on the light gradient. */
+.blog-featured { grid-template-columns: 1fr 1fr; }
+@media (max-width: 720px) {
+  .blog-featured { grid-template-columns: 1fr !important; }
+  .blog-featured-body { padding: 24px 20px !important; }
+  .blog-posts-grid { grid-template-columns: 1fr !important; }
+}
+.blog-search-input { background: var(--color-card, #121218) !important; color: var(--color-text) !important; }
+.blog-cta-strip { background: linear-gradient(145deg, #1E1B4B 0%, #312E81 55%, #4C1D95 100%) !important; }
+.blog-cta-strip p { color: rgba(255,255,255,0.82) !important; }
+
+/* Rule builder: DM-button title/URL and guide grids collapse on phones. */
+@media (max-width: 560px) {
+  .rb-button-fields { grid-template-columns: 1fr !important; }
+  .rb-guide-grid { grid-template-columns: 1fr !important; }
+}
+
+/* Billing badges must not stack exactly on top of each other. */
+.plan-badge-pending { top: 14px !important; }
+.billing-v6-info-copy .meta { overflow-wrap: anywhere; }
+.billing-v6-cycle-switch button { min-height: 44px; }
+
+/* Contacts table scrolls horizontally instead of crushing at 360px;
+   pagination gets real tap targets. */
+.contacts-v6-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.contacts-v6-table { min-width: 560px !important; }
+.contacts-v6-pagination button { min-width: 44px; min-height: 44px; }
+
+/* Long usernames/IDs/URLs never blow out their card. */
+.pg-wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+
+/* Footer / nav tap targets. */
+.landing-footer a, .mobile-nav-link { min-height: 40px; display: inline-flex; align-items: center; }
+.footer-newsletter-btn { min-width: 44px; min-height: 44px; }
+
+/* Legal/support long URLs wrap. */
+.legal-content a, .support-page a { overflow-wrap: anywhere; }
+
+/* Dashboard KPI cards: tighter padding so "Unlimited" fits at 360px. */
+@media (max-width: 400px) {
+  .pg-kpi-card { padding: 16px !important; }
+}
+
+[data-theme="light"] .plan-description,
+[data-theme="light"] .plan-price-period,
+[data-theme="light"] .billing-v6-info-copy .eyebrow,
+[data-theme="light"] .billing-v6-info-copy .meta,
+[data-theme="light"] .billing-v6-cycle-switch button,
+[data-theme="light"] .billing-v6-price-note,
+[data-theme="light"] .billing-v6-highlight-item { color: #52637A; }
+.wizard-switch { min-width: 52px !important; min-height: 44px !important; }
+
+@media (max-width: 560px) {
+  .settings-edit-grid { grid-template-columns: 1fr !important; }
+}
+.settings-secondary-action { color: var(--color-text) !important; min-height: 44px; }
+.settings-primary-action { min-height: 44px; }
+.zoom-in-95, .slide-in-from-bottom-2 { animation: pgAnimateIn 0.2s ease-out both; }

@@ -75,7 +75,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user 
               <p className="sidebar-user-plan">{plan}</p>
             </div>
           </div>
-          <button type="button" onClick={logout} className="sidebar-nav-item" aria-label="Sign out">
+          <button type="button" onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }} className="sidebar-nav-item" aria-label="Sign out">
             <LogOut size={16} />
             Sign out
           </button>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, Zap, Users, CreditCard, ExternalLink, AlertCircle, MessageSquare, Sparkles } from 'lucide-react';
 import { cancelPendingCheckout, createPlanCheckout, getCustomerPortalUrl, getPlanStatus } from '../lib/api';
@@ -6,6 +6,7 @@ import type { PlanStatus } from '../lib/types';
 import { sanitizeApiError } from '../lib/utils';
 import '../styles/dashboard.css';
 import '../styles/billing.css';
+import { session } from '../lib/storage';
 
 interface PlanDef {
   id: 'free' | 'starter' | 'pro';
@@ -98,7 +99,7 @@ function formatProvider(provider: string | null | undefined): string {
 const BILLING_POLL_SUPPRESS_KEY = 'pg_billing_poll_suppressed_until';
 
 function getBillingPollSuppressedUntil(): number {
-  const value = sessionStorage.getItem(BILLING_POLL_SUPPRESS_KEY);
+  const value = session.get(BILLING_POLL_SUPPRESS_KEY);
   if (!value) return 0;
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -141,18 +142,20 @@ const BillingPage: React.FC = () => {
 
   const suppressPolling = useCallback((durationMs: number) => {
     const until = Date.now() + durationMs;
-    sessionStorage.setItem(BILLING_POLL_SUPPRESS_KEY, String(until));
+    session.set(BILLING_POLL_SUPPRESS_KEY, String(until));
     setPollingSuppressedUntil(until);
   }, []);
 
   const clearPollingSuppression = useCallback(() => {
-    sessionStorage.removeItem(BILLING_POLL_SUPPRESS_KEY);
+    session.remove(BILLING_POLL_SUPPRESS_KEY);
     setPollingSuppressedUntil(0);
   }, []);
 
+  const statusSeq = useRef(0);
   const fetchStatus = useCallback(async (): Promise<PlanStatus> => {
+    const seq = ++statusSeq.current;
     const status = await getPlanStatus();
-    setPlanStatus(status);
+    if (seq === statusSeq.current) setPlanStatus(status); // ignore stale races
     return status;
   }, []);
 
@@ -174,7 +177,7 @@ const BillingPage: React.FC = () => {
     const init = async () => {
       try {
         await fetchStatus();
-      } catch (err: any) {
+      } catch (err: unknown) {
         setError(sanitizeApiError(err));
       } finally {
         setLoading(false);
@@ -266,19 +269,23 @@ const BillingPage: React.FC = () => {
     };
   }, [clearPaymentParams, clearPollingSuppression, fetchStatus, hasProcessingParam, shouldPoll, suppressPolling]);
 
-  const currentPlan = planStatus?.current_plan ?? 'free';
+  const currentPlan = planStatus?.current_plan ?? null; // unknown until loaded — never assume Free
   const pendingPlan = planStatus?.pending_plan;
 
-  const isCurrent = (planId: PlanDef['id']) => planId === currentPlan;
+  const isCurrent = (planId: PlanDef['id']) => currentPlan !== null && planId === currentPlan;
 
   const isUpgrade = useMemo(() => {
     const order = { free: 0, starter: 1, pro: 2 };
     return (planId: PlanDef['id']) => {
+      if (currentPlan === null) return false;
       return (order[planId] ?? 0) > (order[currentPlan] ?? 0);
     };
   }, [currentPlan]);
 
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const handleUpgrade = async (plan: PlanDef) => {
+    if (upgrading || checkoutOpen) return; // double-checkout guard
+    if (!planStatus) { setError('Plan status has not loaded yet. Please retry.'); return; }
     if (plan.id === 'free') {
       setError('Cannot checkout free plan. Only upgrades are allowed.');
       return;
@@ -306,11 +313,13 @@ const BillingPage: React.FC = () => {
             prefill: { email: session.prefill_email },
             theme: { color: '#7C3AED' },
             handler: () => {
+              setCheckoutOpen(false);
               setBanner({ kind: 'processing', message: 'Payment received. Activating your plan...' });
               navigate('/billing?payment=processing&provider=razorpay', { replace: true });
             },
             modal: {
               ondismiss: () => {
+                setCheckoutOpen(false);
                 setError('Payment was cancelled. You can try again anytime.');
                 void syncStatusAfterReturn();
               },
@@ -318,10 +327,12 @@ const BillingPage: React.FC = () => {
           });
 
           rzp.on('payment.failed', (response: Record<string, unknown>) => {
+            setCheckoutOpen(false);
             const description = typeof response?.error === 'object' && response.error && 'description' in response.error ? String((response.error as { description?: string }).description) : '';
             setError(`Payment failed: ${description || 'Please try again.'}`);
           });
 
+          setCheckoutOpen(true);
           rzp.open();
           return;
         }
@@ -341,12 +352,13 @@ const BillingPage: React.FC = () => {
   };
 
   const handleManagePortal = async () => {
+    if (portalLoading) return;
     setPortalLoading(true);
     setError('');
     try {
       const { portal_url } = await getCustomerPortalUrl();
       window.open(portal_url, '_blank', 'noopener,noreferrer');
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(sanitizeApiError(err, 'Failed to open billing portal.'));
     } finally {
       setPortalLoading(false);
@@ -354,6 +366,7 @@ const BillingPage: React.FC = () => {
   };
 
   const handleCancelPending = async () => {
+    if (cancelLoading) return;
     setCancelLoading(true);
     setError('');
     try {
@@ -363,7 +376,7 @@ const BillingPage: React.FC = () => {
       clearPaymentParams();
       clearPollingSuppression();
       setBanner({ kind: 'timeout', message: 'Pending checkout was cancelled. You can start a new upgrade anytime.' });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(sanitizeApiError(err, 'Failed to cancel pending checkout.'));
     } finally {
       setCancelLoading(false);
@@ -389,13 +402,13 @@ const BillingPage: React.FC = () => {
       </section>
 
       {error && (
-        <div className="billing-v6-error">
+        <div className="billing-v6-error" role="alert">
           <AlertCircle size={15} /> {error}
         </div>
       )}
 
       {banner && (
-        <div className={bannerClass}>
+        <div className={bannerClass} role="status" aria-live="polite">
           {banner.kind === 'success' ? <Check size={15} /> : <AlertCircle size={15} />}
           <span>{banner.message}</span>
         </div>
@@ -444,12 +457,24 @@ const BillingPage: React.FC = () => {
         </div>
       )}
 
-      <div className="billing-v6-cycle-switch">
+      {loading && (
+        <div className="billing-v6-banner processing" role="status">Loading your current plan…</div>
+      )}
+      {!loading && !planStatus && (
+        <div className="billing-v6-error" role="alert">
+          <AlertCircle size={15} />
+          <span>We couldn&apos;t load your current plan, so upgrades are paused. </span>
+          <button type="button" className="underline font-semibold min-h-[40px] px-2 cursor-pointer" onClick={() => { setLoading(true); fetchStatus().then(() => setError('')).catch((err: unknown) => setError(sanitizeApiError(err))).finally(() => setLoading(false)); }}>Retry</button>
+        </div>
+      )}
+
+      <div className="billing-v6-cycle-switch" role="group" aria-label="Billing cycle">
         {(Object.keys(BILLING_CYCLE_META) as BillingCycle[]).map((cycle) => (
           <button
             key={cycle}
             type="button"
             onClick={() => setBillingCycle(cycle)}
+            aria-pressed={billingCycle === cycle}
             className={billingCycle === cycle ? 'active' : ''}
           >
             {BILLING_CYCLE_META[cycle].label}
@@ -526,7 +551,7 @@ const BillingPage: React.FC = () => {
               ) : isUpgrade(plan.id) ? (
                 <button
                   onClick={() => handleUpgrade(plan)}
-                  disabled={!!upgrading || planStatus?.is_checkout_pending}
+                  disabled={!!upgrading || checkoutOpen || !planStatus || planStatus.is_checkout_pending}
                   className="billing-v6-plan-btn primary"
                 >
                   {upgrading === plan.id ? (

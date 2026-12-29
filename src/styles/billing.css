@@ -113,7 +113,7 @@
 
 .plan-price-period {
   font-size: 0.875rem;
-  color: #71717A;
+  color: #A1A1AA;
 }
 
 .plan-features {
@@ -247,7 +247,7 @@
 
 .billing-v6-info-copy .eyebrow {
   margin: 0;
-  color: #71717A;
+  color: #A1A1AA;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 0.68rem;
@@ -337,7 +337,7 @@
 }
 
 .billing-v6-price-note {
-  color: #71717A;
+  color: #A1A1AA;
 }
 
 .billing-v6-savings-note {
@@ -354,7 +354,7 @@
 }
 
 .billing-v6-highlight-item svg {
-  color: #71717A;
+  color: #A1A1AA;
   flex-shrink: 0;
 }
 
@@ -392,7 +392,7 @@
 }
 
 .billing-v6-plan-btn.disabled {
-  color: #71717A;
+  color: #A1A1AA;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
   cursor: not-allowed;
@@ -410,7 +410,7 @@
 
 .billing-v6-common .title {
   margin: 0 0 12px;
-  color: #71717A;
+  color: #A1A1AA;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 0.7rem;
@@ -427,7 +427,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #475569;
+  color: #94A3B8;
   font-size: 0.84rem;
 }
 
@@ -469,7 +469,7 @@ html.light .plan-name,
 
 html.light .plan-description,
 [data-theme="light"] .plan-description {
-  color: #64748B;
+  color: #52637A;
 }
 
 html.light .plan-price-currency,
@@ -481,7 +481,7 @@ html.light .plan-price-amount,
 
 html.light .plan-price-period,
 [data-theme="light"] .plan-price-period {
-  color: #64748B;
+  color: #52637A;
 }
 
 html.light .plan-feature,
@@ -529,22 +529,22 @@ html.light .billing-v6-cycle-switch,
 
 html.light .billing-v6-cycle-switch button,
 [data-theme="light"] .billing-v6-cycle-switch button {
-  color: #64748B;
+  color: #52637A;
 }
 
 html.light .billing-v6-price-note,
 [data-theme="light"] .billing-v6-price-note {
-  color: #64748B;
+  color: #52637A;
 }
 
 html.light .billing-v6-savings-note,
 [data-theme="light"] .billing-v6-savings-note {
-  color: #0891B2;
+  color: #0E7490;
 }
 
 html.light .billing-v6-highlight-item,
 [data-theme="light"] .billing-v6-highlight-item {
-  color: #475569;
+  color: #52637A;
 }
 
 html.light .billing-v6-highlight-item.primary,
@@ -561,7 +561,7 @@ html.light .billing-v6-common,
 
 html.light .billing-v6-common .title,
 [data-theme="light"] .billing-v6-common .title {
-  color: #64748B;
+  color: #52637A;
 }
 
 html.light .billing-v6-common-item,

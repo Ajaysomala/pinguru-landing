@@ -5,6 +5,7 @@ import { BrandLogo } from '../ui/BrandLogo';
 import { useAuth } from '../../App';
 import { logout } from '../../lib/api';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { storage } from '../../lib/storage';
 
 interface TopBarProps {
   onMenuClick: () => void;
@@ -26,13 +27,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
   const [open, setOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
-    return user?.avatar_url || localStorage.getItem('pinguru_user_avatar') || null;
+    return user?.avatar_url || storage.get('pinguru_user_avatar') || null;
   });
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleAvatarUpdate = () => {
-      setAvatarUrl(user?.avatar_url || localStorage.getItem('pinguru_user_avatar') || null);
+      setAvatarUrl(user?.avatar_url || storage.get('pinguru_user_avatar') || null);
     };
     window.addEventListener('pinguru_avatar_updated', handleAvatarUpdate);
     window.addEventListener('storage', handleAvatarUpdate);
@@ -68,7 +69,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
 
   const displayName = user?.display_name || user?.first_name || (user?.email ? user.email.split('@')[0] : 'Creator');
   const initials = (displayName.slice(0, 2) || 'PG').toUpperCase();
-  const planLabel = user?.plan ? `${user.plan.toUpperCase()} Tier` : 'Pro Tier';
+  const planLabel = user?.plan ? `${user.plan.charAt(0).toUpperCase()}${user.plan.slice(1)} Tier` : 'Free Tier';
 
   return (
     <header className="pg-topbar bg-[#09090B]/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -102,13 +103,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
             placeholder="Search pages..."
             aria-label="Search pages"
             autoComplete="off"
-            className="w-full bg-white dark:bg-[#121218] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 rounded-xl pl-9 pr-4 py-2 text-xs focus:outline-none focus:border-indigo-500/60"
+            className="w-full bg-white dark:bg-[#121218] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-400 rounded-xl pl-9 pr-4 py-2 text-xs focus:outline-none focus:border-indigo-500/60"
           />
         </label>
         {open && (
           <div className="pg-topbar-search-results absolute mt-1 w-full max-w-md bg-white dark:bg-[#121218]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl p-1 z-50" role="listbox">
             {results.length === 0 ? (
-              <p className="pg-topbar-search-empty p-3 text-xs text-slate-500 dark:text-zinc-500">No matches</p>
+              <p className="pg-topbar-search-empty p-3 text-xs text-slate-500 dark:text-zinc-400">No matches</p>
             ) : (
               results.map(({ label, href, icon: Icon }) => (
                 <button
@@ -158,7 +159,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
               <div className="px-3.5 py-3 border-b border-slate-100 dark:border-white/5">
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{displayName}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30">
                     <Sparkles className="w-2.5 h-2.5" />
                     {planLabel}
                   </span>
@@ -212,7 +213,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
 
               <div className="pt-1 border-t border-white/5">
                 <button
-                  onClick={() => logout()}
+                  onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }}
                   className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2.5 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />

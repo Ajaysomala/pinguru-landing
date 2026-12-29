@@ -19,6 +19,7 @@ import type { DashboardStats, Rule } from '../lib/types';
 import { TriggerSimulator } from '../components/dashboard/TriggerSimulator';
 import { Card3D } from '../components/ui/Card3D';
 import { useToast } from '../context/ToastContext';
+import '../styles/dashboard.css';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -34,28 +35,34 @@ export const DashboardPage: React.FC = () => {
   const loadDashboardData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      const [statsData, rulesData, statusData] = await Promise.all([
-        getDashboardStats().catch(() => null),
-        getRules().catch(() => ({ rules: [] })),
-        getInstagramStatus().catch(() => null),
-      ]);
-
-      setStats(statsData);
-      setRules(Array.isArray(rulesData?.rules) ? rulesData.rules : []);
-      setIgStatus(statusData);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard data');
-    } finally {
-      setIsLoading(false);
+    // Each fetch reports its own failure: a failed stats call must show an
+    // error state, never fake 0 DMs / Unlimited quota / 100% delivery.
+    const [statsResult, rulesResult, statusResult] = await Promise.allSettled([
+      getDashboardStats(),
+      getRules(),
+      getInstagramStatus(),
+    ]);
+    const failures: string[] = [];
+    if (statsResult.status === 'fulfilled' && statsResult.value) setStats(statsResult.value);
+    else { setStats(null); failures.push('stats'); }
+    if (rulesResult.status === 'fulfilled') setRules(Array.isArray(rulesResult.value?.rules) ? rulesResult.value.rules : []);
+    else failures.push('rules');
+    if (statusResult.status === 'fulfilled') setIgStatus(statusResult.value);
+    else failures.push('Instagram status');
+    if (failures.length > 0) {
+      setError(`Could not load your ${failures.join(', ')}. Your data is safe — please retry.`);
     }
+    setIsLoading(false);
   }, []);
 
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
 
+  const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
   const handleToggleRule = async (ruleId: string) => {
+    if (togglingIds.has(ruleId)) return; // double-submit / race guard
+    setTogglingIds((prev) => new Set(prev).add(ruleId));
     try {
       const res = await toggleRule(ruleId);
       setRules((prev) =>
@@ -63,7 +70,9 @@ export const DashboardPage: React.FC = () => {
       );
       showToast(`Automation rule is now ${res.is_active ? 'Active' : 'Paused'}.`);
     } catch {
-      showToast('Failed to update rule status. Please try again.');
+      showToast('Failed to update rule status. Please try again.', 'error');
+    } finally {
+      setTogglingIds((prev) => { const next = new Set(prev); next.delete(ruleId); return next; });
     }
   };
 
@@ -71,31 +80,31 @@ export const DashboardPage: React.FC = () => {
   const activeRulesCount = stats?.active_rules ?? rules.filter((r) => r.is_active).length;
   const dmsSent = stats?.dms_sent_this_month ?? 0;
   const quotaRemaining = stats?.dm_remaining;
-  const successRate = stats?.success_rate !== null && stats?.success_rate !== undefined ? `${stats.success_rate}%` : '100%';
+  const successRate = stats?.success_rate !== null && stats?.success_rate !== undefined ? `${stats.success_rate}%` : '—';
 
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="h-44 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
+        <div className="h-44 rounded-2xl bg-slate-200/70 dark:bg-[#121218]/60 animate-pulse border border-slate-200 dark:border-white/10" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
+            <div key={i} className="h-32 rounded-2xl bg-slate-200/70 dark:bg-[#121218]/60 animate-pulse border border-slate-200 dark:border-white/10" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-96 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
-          <div className="h-96 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
+          <div className="h-96 rounded-2xl bg-slate-200/70 dark:bg-[#121218]/60 animate-pulse border border-slate-200 dark:border-white/10" />
+          <div className="h-96 rounded-2xl bg-slate-200/70 dark:bg-[#121218]/60 animate-pulse border border-slate-200 dark:border-white/10" />
         </div>
       </div>
     );
   }
 
-  if (error) {
+  if (error && !stats && rules.length === 0) {
     return (
-      <div className="p-8 bg-[#121218]/90 border border-rose-500/20 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-12 shadow-xl backdrop-blur-md">
+      <div className="p-8 bg-white dark:bg-[#121218]/90 border border-rose-500/30 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-12 shadow-xl backdrop-blur-md" role="alert">
         <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">Unable to Load Dashboard</h2>
-        <p className="text-xs text-zinc-400">{error}</p>
+        <p className="text-sm text-slate-600 dark:text-zinc-300">{error}</p>
         <button
           onClick={loadDashboardData}
           className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold rounded-xl shadow-md transition-all cursor-pointer"
@@ -108,6 +117,13 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-sm text-rose-700 dark:text-rose-300 flex flex-wrap items-center gap-3" role="alert">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span className="flex-1 min-w-[200px]">{error}</span>
+          <button onClick={loadDashboardData} className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold cursor-pointer">Retry</button>
+        </div>
+      )}
       {/* 3D Hero Welcome Banner — Adaptive Luxury Glass Container */}
       <Card3D intensity={4} glowColor="rgba(99, 102, 241, 0.15)">
         <div className="relative rounded-2xl p-6 lg:p-8 overflow-hidden border border-slate-200 dark:border-white/10 shadow-xs dark:shadow-xl bg-white/90 dark:bg-[#121218]/80 backdrop-blur-md">
@@ -117,7 +133,7 @@ export const DashboardPage: React.FC = () => {
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-xl">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
                   <span className="w-2 h-2 rounded-full bg-cyan-500 dark:bg-cyan-400 animate-ping" />
                   Meta Webhooks Live
                 </span>
@@ -175,19 +191,19 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {/* KPI 1 */}
         <Card3D intensity={3} glowColor="rgba(99, 102, 241, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
+          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 pg-kpi-card shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-slate-600 dark:text-zinc-400">DMs Automated</span>
-              <div className="p-2 rounded-xl bg-indigo-500/10 text-cyan-600 dark:text-cyan-400 border border-indigo-500/20">
+              <div className="p-2 rounded-xl bg-indigo-500/10 text-cyan-700 dark:text-cyan-400 border border-indigo-500/20">
                 <MessageSquare className="w-4 h-4" />
               </div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
-                {dmsSent.toLocaleString()}
+                {stats ? dmsSent.toLocaleString() : '—'}
               </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
-                <TrendingUp className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-700 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
+                <TrendingUp className="w-3 h-3 text-cyan-700 dark:text-cyan-400" />
                 <span>This billing cycle</span>
               </div>
             </div>
@@ -196,7 +212,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* KPI 2 */}
         <Card3D intensity={3} glowColor="rgba(99, 102, 241, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
+          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 pg-kpi-card shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Active Rules</span>
               <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
@@ -216,7 +232,7 @@ export const DashboardPage: React.FC = () => {
 
         {/* KPI 3 */}
         <Card3D intensity={3} glowColor="rgba(168, 85, 247, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
+          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 pg-kpi-card shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">DM Quota</span>
               <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
@@ -225,7 +241,7 @@ export const DashboardPage: React.FC = () => {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
-                {quotaRemaining !== null && quotaRemaining !== undefined ? quotaRemaining.toLocaleString() : 'Unlimited'}
+                {!stats ? '—' : quotaRemaining !== null && quotaRemaining !== undefined ? quotaRemaining.toLocaleString() : 'Unlimited'}
               </div>
               <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full px-2 py-0.5 mt-1.5 font-medium">
                 <span>{stats?.plan ? `${stats.plan.toUpperCase()} Tier` : 'Active'}</span>
@@ -236,10 +252,10 @@ export const DashboardPage: React.FC = () => {
 
         {/* KPI 4 */}
         <Card3D intensity={3} glowColor="rgba(6, 182, 212, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
+          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 pg-kpi-card shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Delivery Rate</span>
-              <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
+              <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/20">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
@@ -247,8 +263,8 @@ export const DashboardPage: React.FC = () => {
               <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
                 {successRate}
               </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
-                <span>Meta API 100% policy-safe</span>
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-700 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
+                <span>{stats?.success_rate != null ? 'Meta API delivery' : 'No delivery data yet'}</span>
               </div>
             </div>
           </div>
@@ -292,7 +308,7 @@ export const DashboardPage: React.FC = () => {
 
             <button
               onClick={() => navigate('/rules')}
-              className="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 flex items-center gap-1 transition-colors cursor-pointer"
+              className="text-xs font-semibold text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>Manage all ({rules.length})</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -325,7 +341,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{rule.name}</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 capitalize font-semibold">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 capitalize font-semibold">
                         {rule.trigger_type.replace('_', ' ')}
                       </span>
                     </div>
@@ -340,8 +356,13 @@ export const DashboardPage: React.FC = () => {
 
                   <div className="flex items-center gap-3 shrink-0">
                     <button
+                      type="button"
+                      role="switch"
+                      aria-checked={rule.is_active}
+                      aria-label={`${rule.is_active ? 'Pause' : 'Activate'} rule ${rule.name}`}
+                      disabled={togglingIds.has(rule.id)}
                       onClick={() => handleToggleRule(rule.id)}
-                      className="min-h-[36px] min-w-[48px] flex items-center justify-center cursor-pointer"
+                      className="min-h-[44px] min-w-[52px] flex items-center justify-center cursor-pointer disabled:opacity-50"
                     >
                       <div
                         className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-all ${

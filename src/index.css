@@ -1,19 +1,10 @@
 /* ============================================================
    index.css — Tailwind directives + import all section styles
    ============================================================ */
+/* Global sheets only. Section CSS is imported by its lazy route page so
+   first paint (landing) does not download every app section's styles. */
 @import './styles/base.css';
 @import './styles/motions.css';
-@import './styles/dashboard.css';
-@import './styles/auth.css';
-@import './styles/rules.css';
-@import './styles/analytics.css';
-@import './styles/billing.css';
-@import './styles/settings.css';
-@import './styles/landing.css';
-@import './styles/legal.css';
-@import './styles/support.css';
-@import './styles/connect.css';
-@import './styles/contacts.css';
 @import './styles/responsive.css';
 
 @tailwind base;

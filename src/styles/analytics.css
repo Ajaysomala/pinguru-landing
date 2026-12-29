@@ -297,7 +297,7 @@ html.light .analytics-stat-value,
 
 html.light .analytics-stat-label,
 [data-theme="light"] .analytics-stat-label {
-  color: #64748B;
+  color: #94A3B8;
 }
 
 html.light .chart-card,
@@ -320,7 +320,7 @@ html.light .chart-toggle,
 
 html.light .chart-toggle-btn,
 [data-theme="light"] .chart-toggle-btn {
-  color: #64748B;
+  color: #94A3B8;
 }
 
 html.light .chart-toggle-btn.active,
@@ -341,6 +341,6 @@ html.light .gated-title,
 
 html.light .gated-desc,
 [data-theme="light"] .gated-desc {
-  color: #64748B;
+  color: #94A3B8;
 }
 

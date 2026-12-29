@@ -44,8 +44,8 @@ const ForgotPasswordPage: React.FC = () => {
       setRequested(true);
       setMessage(response.message);
       // Token arrives only via the email link — never extract from response body
-    } catch (err: any) {
-      setError(err.message || 'Failed to request password reset');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to request password reset');
     } finally {
       setLoading(false);
     }
@@ -66,8 +66,8 @@ const ForgotPasswordPage: React.FC = () => {
       const response = await resetPassword(email.trim(), resetToken.trim(), newPassword);
       setMessage(response.message);
       setTimeout(() => navigate('/login', { replace: true }), 1800);
-    } catch (err: any) {
-      setError(err.message || 'Failed to reset password');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to reset password');
     } finally {
       setLoading(false);
     }

@@ -40,7 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside 
-      className={`hidden md:flex ${
+      className={`hidden lg:flex ${
         collapsed ? 'w-20' : 'w-64'
       } transition-all duration-300 ease-in-out border-r border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#09090B]/90 backdrop-blur-xl flex-col shrink-0 select-none z-40 relative h-full`}
     >
@@ -57,7 +57,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div>
               <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
                 PinGuru
-                <span className="text-[9px] font-mono tracking-wider font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30">
+                <span className="text-[9px] font-mono tracking-wider font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30">
                   SUITE
                 </span>
               </span>
@@ -100,7 +100,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title={collapsed ? item.label : undefined}
             >
               <div className="flex items-center gap-3">
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-500 dark:text-zinc-500'}`} />
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-500 dark:text-zinc-400'}`} />
                 {!collapsed && <span>{item.label}</span>}
               </div>
             </button>
@@ -140,7 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="capitalize">{user?.plan || 'Free'} Plan</span>
               <button 
                 onClick={() => navigate('/billing')} 
-                className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 font-semibold transition-colors cursor-pointer"
+                className="text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 font-semibold transition-colors cursor-pointer"
               >
                 Upgrade
               </button>

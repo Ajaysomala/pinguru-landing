@@ -4,12 +4,13 @@ import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight } from 'lucide-re
 import { verifyEmailOtp, resendEmailOtp, getMe } from '../lib/api';
 import { useAuth } from '../App';
 import '../styles/auth.css';
+import { storage } from '../lib/storage';
 
 const VerifyEmailPage: React.FC = () => {
   const navigate      = useNavigate();
   const { refresh }   = useAuth();
   const [params]      = useSearchParams();
-  const email         = params.get('email') || localStorage.getItem('pg_verify_email') || '';
+  const email         = params.get('email') || storage.get('pg_verify_email') || '';
 
   const OTP_TTL = 4 * 60 + 32; // 4 min 32 sec — match your backend OTP expiry
   const [otp, setOtp]           = useState(['', '', '', '', '', '']);
@@ -68,37 +69,32 @@ const VerifyEmailPage: React.FC = () => {
   };
 
   const handleVerify = async (code: string) => {
-    if (code.length !== 6) return;
+    if (code.length !== 6 || loading) return;
     setLoading(true); setError('');
     try {
       await verifyEmailOtp(email, code);
       setSuccess('Email verified! Setting up your workspace...');
-      localStorage.removeItem('pg_verify_email');
+      storage.remove('pg_verify_email');
 
-      await refresh();
-
-      try {
-        const profile = await getMe();
-        if (profile) {
-          setTimeout(() => navigate('/onboarding'), 800);
-          return;
-        }
-      } catch {
-        // Fallback
+      const status = await refresh();
+      if (status === 'ok') {
+        const profile = await getMe().catch(() => null);
+        navigate(profile && profile.onboarding_complete !== false ? '/dashboard' : '/onboarding');
+        return;
       }
 
-      localStorage.setItem('pg_verified_email', email);
+      storage.set('pg_verified_email', email);
       setSuccess('Email verified! Redirecting to sign in...');
       setTimeout(() => navigate('/login'), 1200);
-    } catch (err: any) {
-      setError(err.message || 'Invalid or expired OTP');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid or expired OTP');
       setOtp(['', '', '', '', '', '']);
       setTimeout(() => inputRefs.current[0]?.focus(), 50);
     } finally { setLoading(false); }
   };
 
   const handleResend = async () => {
-    if (resendCooldown > 0) return;
+    if (resendCooldown > 0 || resending) return;
     setResending(true); setError('');
     try {
       await resendEmailOtp(email);
@@ -106,8 +102,8 @@ const VerifyEmailPage: React.FC = () => {
       setResendCooldown(60);
       setOtpSecondsLeft(OTP_TTL); // reset expiry countdown
       setTimeout(() => setSuccess(''), 3000);
-    } catch (err: any) {
-      setError(err.message || 'Failed to resend OTP');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to resend OTP');
     } finally { setResending(false); }
   };
 
@@ -130,13 +126,13 @@ const VerifyEmailPage: React.FC = () => {
         <p className="auth-verify-email">{email}</p>
 
         {error && (
-          <div className="auth-alert error" style={{ marginTop: 12 }}>
+          <div className="auth-alert error" style={{ marginTop: 12 }} role="alert">
             <AlertCircle size={15} className="flex-shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {success && (
-          <div className="auth-alert success" style={{ marginTop: 12 }}>
+          <div className="auth-alert success" style={{ marginTop: 12 }} role="status">
             <CheckCircle size={15} className="flex-shrink-0" />
             <span>{success}</span>
           </div>
@@ -149,6 +145,8 @@ const VerifyEmailPage: React.FC = () => {
               ref={el => { inputRefs.current[i] = el; }}
               type="text"
               inputMode="numeric"
+              autoComplete={i === 0 ? 'one-time-code' : 'off'}
+              aria-label={`Digit ${i + 1} of 6`}"
               maxLength={1}
               className={`otp-input ${digit ? 'filled' : ''} ${loading ? 'opacity-50' : ''}`}
               value={digit}

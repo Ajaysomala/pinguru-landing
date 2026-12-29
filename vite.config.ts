@@ -32,7 +32,8 @@ export default defineConfig(({ mode }) => {
             if (
               id.includes('/react/') ||
               id.includes('/react-dom/') ||
-              id.includes('/react-router-dom/')
+              id.includes('/react-router-dom/') ||
+              id.includes('/react-router/')
             ) {
               return 'vendor'
             }

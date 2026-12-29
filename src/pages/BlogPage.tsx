@@ -156,6 +156,28 @@ function articleJsonLd(post: Post): Record<string, unknown> {
   };
 }
 
+const BlogNav: React.FC = () => (
+  <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', padding: '16px 24px', maxWidth: 1100, margin: '0 auto' }}>
+    <Link to="/" style={{ fontWeight: 800, color: 'var(--color-text)', textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>PinGuru</Link>
+    <nav aria-label="Blog" style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+      <Link to="/blog" style={{ color: 'var(--color-text-secondary)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>Blog</Link>
+      <Link to="/support" style={{ color: 'var(--color-text-secondary)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>Support</Link>
+      <Link to="/login" style={{ color: 'var(--color-text-secondary)', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>Log in</Link>
+      <Link to="/register" className="btn-primary btn-sm">Get Started</Link>
+    </nav>
+  </header>
+);
+
+const BlogFooter: React.FC = () => (
+  <footer style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px 48px', display: 'flex', gap: 20, flexWrap: 'wrap', color: 'var(--color-muted)', fontSize: '0.875rem' }}>
+    <span>© PinGuru</span>
+    <Link to="/privacy" style={{ color: 'var(--color-text-secondary)', minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>Privacy</Link>
+    <Link to="/terms" style={{ color: 'var(--color-text-secondary)', minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>Terms</Link>
+    <Link to="/support" style={{ color: 'var(--color-text-secondary)', minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>Support</Link>
+    <Link to="/" style={{ color: 'var(--color-text-secondary)', minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>Home</Link>
+  </footer>
+);
+
 const BlogPage: React.FC = () => {
   const { slug } = useParams();
   const [search, setSearch] = useState('');
@@ -174,6 +196,7 @@ const BlogPage: React.FC = () => {
     if (!articlePost) {
       return (
         <div className="landing-page blog-detail-page">
+        <BlogNav />
           <SEO title="Article not found · PinGuru" description="This PinGuru blog article could not be found." path={`/blog/${slug}`} noindex />
           <section className="blog-detail-hero">
             <div className="blog-detail-hero-inner">
@@ -189,6 +212,7 @@ const BlogPage: React.FC = () => {
 
     return (
       <div className="landing-page blog-detail-page">
+        <BlogNav />
         <SEO
           title={`${articlePost.title} · PinGuru Blog`}
           description={articlePost.excerpt}
@@ -236,6 +260,7 @@ const BlogPage: React.FC = () => {
 
   return (
     <div className="landing-page">
+      <BlogNav />
       {/* ── Blog Hero ───────────────────────────── */}
       <div style={{
         background: 'linear-gradient(145deg, #0D0B1E 0%, #1A1040 50%, #220D3A 100%)',
@@ -281,14 +306,16 @@ const BlogPage: React.FC = () => {
               color: 'var(--color-muted)', pointerEvents: 'none',
             }} />
             <input
-              type="text"
+              type="search"
+              aria-label="Search articles"
+              className="blog-search-input"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search articles..."
               style={{
                 width: '100%',
                 padding: '11px 14px 11px 42px',
-                background: 'white',
+                background: 'var(--color-card, #121218)',
                 border: '1.5px solid var(--color-border)',
                 borderRadius: 12,
                 fontSize: '0.9rem',
@@ -304,9 +331,11 @@ const BlogPage: React.FC = () => {
             {CATEGORIES.map(cat => (
               <button
                 key={cat}
+                type="button"
+                aria-pressed={activeCategory === cat}
                 onClick={() => setActiveCategory(cat)}
                 style={{
-                  padding: '8px 16px',
+                  padding: '10px 16px', minHeight: 44,
                   borderRadius: 999,
                   border: activeCategory === cat ? 'none' : '1.5px solid var(--color-border)',
                   background: activeCategory === cat ? 'var(--gradient-brand)' : 'var(--color-card, #121218)',
@@ -325,6 +354,7 @@ const BlogPage: React.FC = () => {
         {featuredPost && activeCategory === 'All' && !search && (
           <Link
             to={`/blog/${featuredPost.slug}`}
+            className="blog-featured"
             style={{
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
@@ -348,7 +378,7 @@ const BlogPage: React.FC = () => {
             }}>
               {featuredPost.emoji}
             </div>
-            <div style={{ padding: '36px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div className="blog-featured-body" style={{ padding: '36px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 <span style={{
                   padding: '4px 12px', borderRadius: 999,
@@ -384,9 +414,9 @@ const BlogPage: React.FC = () => {
 
         {/* ── Posts grid ───────────────────────── */}
         {filteredPosts.length > 0 ? (
-          <div style={{
+          <div className="blog-posts-grid" style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
             gap: 24,
           }}>
             {filteredPosts.map(post => (
@@ -424,7 +454,7 @@ const BlogPage: React.FC = () => {
         )}
 
         {/* ── CTA strip ─────────────────────────── */}
-        <div style={{
+        <div className="blog-cta-strip" style={{
           marginTop: 64,
           background: 'var(--gradient-hero)',
           borderRadius: 20,
@@ -449,6 +479,7 @@ const BlogPage: React.FC = () => {
         </div>
 
         <BuiltByCard />
+        <BlogFooter />
       </div>
     </div>
   );

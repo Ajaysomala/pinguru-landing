@@ -20,6 +20,7 @@ import type { Rule } from '../lib/types';
 import { Card3D } from '../components/ui/Card3D';
 import { RuleBuilderModal } from '../components/rules/RuleBuilderModal';
 import { useToast } from '../context/ToastContext';
+import '../styles/rules.css';
 
 export const RulesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,7 +30,7 @@ export const RulesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
   const [triggerFilter, setTriggerFilter] = useState<'all' | string>('all');
   const [statusFilter, _setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
 
@@ -55,6 +56,8 @@ export const RulesPage: React.FC = () => {
   }, [fetchRules]);
 
   useEffect(() => {
+    const q = searchParams.get('search');
+    if (q !== null) setSearchQuery(q);
     if (searchParams.get('create') === '1') {
       setEditingRule(null);
       setIsModalOpen(true);
@@ -63,6 +66,7 @@ export const RulesPage: React.FC = () => {
   }, [searchParams, setSearchParams]);
 
   const handleToggle = async (ruleId: string) => {
+    if (actionLoadingId === ruleId) return;
     setActionLoadingId(ruleId);
     try {
       const res = await toggleRule(ruleId);
@@ -71,13 +75,14 @@ export const RulesPage: React.FC = () => {
       );
       showToast(`Rule is now ${res.is_active ? 'Active' : 'Paused'}.`);
     } catch {
-      showToast('Failed to toggle rule state.');
+      showToast('Failed to toggle rule state.', 'error');
     } finally {
       setActionLoadingId(null);
     }
   };
 
   const handleDelete = async (ruleId: string, ruleName: string) => {
+    if (actionLoadingId === ruleId) return;
     if (!window.confirm(`Are you sure you want to delete the automation "${ruleName}"?`)) {
       return;
     }
@@ -87,7 +92,7 @@ export const RulesPage: React.FC = () => {
       setRules((prev) => prev.filter((r) => r.id !== ruleId));
       showToast(`Rule "${ruleName}" deleted successfully.`);
     } catch {
-      showToast('Failed to delete rule.');
+      showToast('Failed to delete rule.', 'error');
     } finally {
       setActionLoadingId(null);
     }
@@ -101,9 +106,9 @@ export const RulesPage: React.FC = () => {
   const filteredRules = rules.filter((rule) => {
     const query = searchQuery.toLowerCase();
     const matchesSearch =
-      rule.name.toLowerCase().includes(query) ||
-      (rule.keywords || []).some((k) => k.toLowerCase().includes(query)) ||
-      (rule.response_template || '').toLowerCase().includes(query);
+      String(rule.name || '').toLowerCase().includes(query) ||
+      (Array.isArray(rule.keywords) ? rule.keywords : []).some((k) => String(k).toLowerCase().includes(query)) ||
+      String(rule.response_template || '').toLowerCase().includes(query);
 
     const matchesTrigger = triggerFilter === 'all' || rule.trigger_type === triggerFilter;
     const matchesStatus =
@@ -163,11 +168,12 @@ export const RulesPage: React.FC = () => {
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search rules by name, keyword, or response"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, keyword, or response..."
-              className="w-full bg-slate-50 dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#181822] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 min-h-[40px] transition-all"
+              className="w-full bg-slate-50 dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#181822] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 min-h-[40px] transition-all"
             />
           </div>
 
@@ -181,8 +187,10 @@ export const RulesPage: React.FC = () => {
             ].map((f) => (
               <button
                 key={f.id}
+                type="button"
+                aria-pressed={triggerFilter === f.id}
                 onClick={() => setTriggerFilter(f.id)}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   triggerFilter === f.id
                     ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md'
                     : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
@@ -265,7 +273,7 @@ export const RulesPage: React.FC = () => {
                               {rule.name}
                             </h3>
                             {rule.is_active ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
                                 Active
                               </span>
                             ) : (
@@ -282,9 +290,13 @@ export const RulesPage: React.FC = () => {
 
                       {/* Toggle Switch */}
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={rule.is_active}
+                        aria-label={`${rule.is_active ? 'Pause' : 'Activate'} rule ${rule.name}`}
                         onClick={() => handleToggle(rule.id)}
                         disabled={actionLoadingId === rule.id}
-                        className="min-h-[36px] min-w-[48px] flex items-center justify-center cursor-pointer"
+                        className="min-h-[44px] min-w-[52px] flex items-center justify-center cursor-pointer disabled:opacity-50"
                         title={rule.is_active ? 'Pause Rule' : 'Activate Rule'}
                       >
                         <div
@@ -354,7 +366,7 @@ export const RulesPage: React.FC = () => {
                           <TrendingUp className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                           <span>Conversion Funnel</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shadow-[0_0_8px_rgba(6,182,212,0.15)]">
+                        <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shadow-[0_0_8px_rgba(6,182,212,0.15)]">
                           {conversionRate}% Conv.
                         </span>
                       </div>
@@ -366,7 +378,7 @@ export const RulesPage: React.FC = () => {
                           <div className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">{triggers}</div>
                         </div>
 
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400 shrink-0" />
 
                         {/* DMs Sent */}
                         <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
@@ -374,7 +386,7 @@ export const RulesPage: React.FC = () => {
                           <div className="text-xs font-mono font-bold text-violet-600 dark:text-violet-400 mt-0.5">{dmsSent}</div>
                         </div>
 
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400 shrink-0" />
 
                         {/* Follows */}
                         <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
@@ -382,7 +394,7 @@ export const RulesPage: React.FC = () => {
                           <div className="text-xs font-mono font-bold text-pink-600 dark:text-pink-400 mt-0.5">{followsUnlocked}</div>
                         </div>
 
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400 shrink-0" />
 
                         {/* Emails */}
                         <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
@@ -402,16 +414,20 @@ export const RulesPage: React.FC = () => {
 
                     <div className="flex items-center gap-1">
                       <button
+                        type="button"
+                        aria-label={`Edit rule ${rule.name}`}
                         onClick={() => handleEditClick(rule)}
-                        className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                         title="Edit Rule"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
+                        type="button"
+                        aria-label={`Delete rule ${rule.name}`}
                         onClick={() => handleDelete(rule.id, rule.name)}
                         disabled={actionLoadingId === rule.id}
-                        className="p-2 rounded-xl text-slate-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl text-slate-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
                         title="Delete Rule"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

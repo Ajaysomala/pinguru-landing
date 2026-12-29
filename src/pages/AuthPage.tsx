@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   Sparkles, 
   ArrowRight, 
@@ -15,6 +15,8 @@ import {
 import { useAuth } from '../App';
 import { loginUser, registerUser } from '../lib/api';
 import { Card3D } from '../components/ui/Card3D';
+import { storage } from '../lib/storage';
+import '../styles/auth.css';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
@@ -22,14 +24,15 @@ interface AuthPageProps {
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refresh } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
 
   // Login form state - clean defaults
   const [loginEmail, setLoginEmail] = useState(() => {
-    const saved = localStorage.getItem('pg_verified_email');
+    const saved = storage.get('pg_verified_email');
     if (saved) {
-      localStorage.removeItem('pg_verified_email');
+      storage.remove('pg_verified_email');
       return saved;
     }
     return '';
@@ -58,19 +61,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
 
     setIsLoading(true);
     try {
       await loginUser(loginEmail, loginPassword);
-      await refresh();
-      navigate('/dashboard');
+      const status = await refresh();
+      if (status !== 'ok') {
+        // Login succeeded but the profile probe failed (500/offline):
+        // stay here with an honest message instead of bouncing via /dashboard.
+        setErrorMsg('Signed in, but we could not load your workspace. Please try again in a moment.');
+        return;
+      }
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from.startsWith('/') && !from.startsWith('//') ? from : '/dashboard');
     } catch (err: unknown) {
       // Rate limiting (429) and Google-only accounts are enforced by the backend; show its message as-is.
       const msg = err instanceof Error ? err.message : 'Invalid credentials';
       setErrorMsg(msg);
       if (msg.toLowerCase().includes('not verified')) {
-        localStorage.setItem('pg_verify_email', loginEmail);
+        storage.set('pg_verify_email', loginEmail);
         setTimeout(() => navigate(`/verify?email=${encodeURIComponent(loginEmail)}`), 1500);
       }
     } finally {
@@ -80,6 +91,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
 
     if (!regEmail.trim() || !regPassword.trim() || !regFirstName.trim()) {
@@ -95,7 +107,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
     setIsLoading(true);
     try {
       await registerUser(regEmail, regPassword, regFirstName.trim(), regLastName.trim(), regCategory);
-      localStorage.setItem('pg_verify_email', regEmail);
+      storage.set('pg_verify_email', regEmail);
       navigate(`/verify?email=${encodeURIComponent(regEmail)}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed';
@@ -184,25 +196,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
             {mode === 'login' ? (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  <label htmlFor="login-email" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                     Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
-                      value={loginEmail}
+                      id="login-email" autoComplete="email" value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="you@domain.com"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    <label htmlFor="login-password" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                       Password
                     </label>
                     <Link
@@ -213,19 +225,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                     </Link>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
-                      value={loginPassword}
+                      id="login-password" autoComplete="current-password" value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -252,70 +266,72 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    <label htmlFor="reg-first-name" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                       First Name
                     </label>
                     <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <User className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         required
-                        value={regFirstName}
+                        id="reg-first-name" autoComplete="given-name" value={regFirstName}
                         onChange={(e) => setRegFirstName(e.target.value)}
                         placeholder="First Name"
-                        className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-9 pr-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                        className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-9 pr-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    <label htmlFor="reg-last-name" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                       Last Name
                     </label>
                     <input
                       type="text"
-                      value={regLastName}
+                      id="reg-last-name" autoComplete="family-name" value={regLastName}
                       onChange={(e) => setRegLastName(e.target.value)}
                       placeholder="Last Name"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  <label htmlFor="reg-email" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                     Work Email
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
-                      value={regEmail}
+                      id="reg-email" autoComplete="email" value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="you@domain.com"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  <label htmlFor="reg-password" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                     Create Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
-                      value={regPassword}
+                      id="reg-password" autoComplete="new-password" value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
                       placeholder="Min 8 characters"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -345,17 +361,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
+                  <label htmlFor="reg-category" className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
                     Business / Industry (Optional)
                   </label>
                   <div className="relative">
-                    <Briefcase className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Briefcase className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
-                      value={regCategory}
+                      id="reg-category" autoComplete="organization" value={regCategory}
                       onChange={(e) => setRegCategory(e.target.value)}
                       placeholder="e.g. Creator / E-commerce / Fitness"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
                     />
                   </div>
                 </div>

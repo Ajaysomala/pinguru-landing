@@ -48,16 +48,19 @@ const Navbar: React.FC = () => {
 
         {/* Mobile hamburger */}
         <button
+          type="button"
           className="landing-hamburger"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle menu"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          aria-controls="landing-mobile-menu"
         >
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
       </div>
 
       {/* Mobile dropdown menu */}
-      <div className={`landing-mobile-menu ${menuOpen ? 'open' : ''}`}>
+      <div id="landing-mobile-menu" className={`landing-mobile-menu ${menuOpen ? 'open' : ''}`}>
         <a href="#features"     className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Features</a>
         <a href="#how-it-works" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>How It Works</a>
         <a href="#pricing"      className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Pricing</a>
@@ -65,7 +68,7 @@ const Navbar: React.FC = () => {
         <Link to="/support"     className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Support</Link>
         <div className="mobile-nav-divider" />
         <div className="flex items-center justify-between px-3 py-2">
-          <span className="text-sm font-semibold text-zinc-300">Theme</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Theme</span>
           <ThemeToggle />
         </div>
         <Link to="/login"    className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Log in</Link>
@@ -87,6 +90,7 @@ const Hero: React.FC = () => {
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
   const handlePointerMove = (event: React.MouseEvent<HTMLElement>) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left - bounds.width / 2) / bounds.width;
     const y = (event.clientY - bounds.top - bounds.height / 2) / bounds.height;
@@ -323,6 +327,10 @@ const LandingPage: React.FC = () => {
   const [newsletterMessage, setNewsletterMessage] = useState('');
 
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      revealRefs.current.forEach(el => el?.classList.add('revealed'));
+      return;
+    }
     const obs = new IntersectionObserver(
       entries => entries.forEach(e => {
         if (e.isIntersecting) {
@@ -348,23 +356,18 @@ const LandingPage: React.FC = () => {
       return;
     }
 
-    setNewsletterState('loading');
-    setNewsletterMessage('');
-
-    try {
-      await new Promise((resolve) => window.setTimeout(resolve, 900));
-      setNewsletterState('success');
-      setNewsletterMessage('Thanks! You are on the list for product updates.');
-      setNewsletterEmail('');
-    } catch {
-      setNewsletterState('error');
-      setNewsletterMessage('Something went wrong. Please try again.');
-    }
+    // There is no newsletter backend yet. Instead of faking a subscription,
+    // open the visitor's mail app addressed to support — they stay in
+    // control and nothing is silently discarded.
+    setNewsletterState('success');
+    setNewsletterMessage('Opening your email app — send the pre-filled message and we will add you to product updates.');
+    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Subscribe to PinGuru updates')}&body=${encodeURIComponent(`Please add ${email} to PinGuru product updates.`)}`;
   };
 
   return (
     <div className="landing-page">
       <Navbar />
+      <main>
       <Hero />
 
       {/* ── Stats bar ──────────────────────────────────────── */}
@@ -385,7 +388,7 @@ const LandingPage: React.FC = () => {
       {/* ── Features ───────────────────────────────────────── */}
       <section className="features" id="features">
         <div className="features-inner">
-          <div className="section-heading reveal-item" ref={reveal(1) as any}>
+          <div className="section-heading reveal-item" ref={reveal(1)}>
             <p className="section-eyebrow"><Sparkles size={12} /> Why PinGuru</p>
             <h2 className="section-title">Everything you need to automate DMs</h2>
             <p className="section-desc">
@@ -397,7 +400,7 @@ const LandingPage: React.FC = () => {
               <div
                 key={f.title}
                 className="feature-card reveal-item"
-                ref={reveal(2 + i) as any}
+                ref={reveal(2 + i)}
                 style={{ transitionDelay: `${i * 80}ms` }}
               >
                 <div className={`feature-icon ${f.color}`}>{f.icon}</div>
@@ -412,7 +415,7 @@ const LandingPage: React.FC = () => {
       {/* ── How It Works ───────────────────────────────────── */}
       <section className="how-it-works" id="how-it-works">
         <div className="how-inner">
-          <div className="section-heading reveal-item" ref={reveal(6) as any}>
+          <div className="section-heading reveal-item" ref={reveal(6)}>
             <p className="section-eyebrow"><Clock size={12} /> Simple setup</p>
             <h2 className="section-title">Live in under 5 minutes</h2>
             <p className="section-desc">No developer needed. No Zapier. No API keys to manage.</p>
@@ -427,11 +430,11 @@ const LandingPage: React.FC = () => {
               <div
                 key={step.n}
                 className="how-step reveal-item"
-                ref={reveal(7 + i) as any}
+                ref={reveal(7 + i)}
                 style={{ transitionDelay: `${i * 70}ms` }}
               >
                 <div className="how-step-number">{step.n}</div>
-                <h4 className="how-step-title">{step.title}</h4>
+                <h3 className="how-step-title">{step.title}</h3>
                 <p className="how-step-desc">{step.desc}</p>
               </div>
             ))}
@@ -442,7 +445,7 @@ const LandingPage: React.FC = () => {
       {/* ── Automation Demo Section ─────────────────────────── */}
       <section className="demo-section">
         <div className="demo-inner">
-          <div className="demo-text reveal-item" ref={reveal(11) as any}>
+          <div className="demo-text reveal-item" ref={reveal(11)}>
             <p className="section-eyebrow"><Target size={12} /> See it in action</p>
             <h2 className="section-title" style={{ textAlign: 'left' }}>
               One rule. Hundreds of<br />personalized replies.
@@ -471,7 +474,7 @@ const LandingPage: React.FC = () => {
           </div>
 
           {/* Phone preview */}
-          <div className="demo-phone-wrap reveal-item" ref={reveal(12) as any}>
+          <div className="demo-phone-wrap reveal-item" ref={reveal(12)}>
             <div className="demo-phone">
               <div className="demo-phone-notch" />
               <div className="demo-phone-screen">
@@ -522,7 +525,7 @@ const LandingPage: React.FC = () => {
       {/* ── Testimonials ────────────────────────────────────── */}
       <section className="testimonials">
         <div className="testimonials-inner">
-          <div className="section-heading reveal-item" ref={reveal(13) as any}>
+          <div className="section-heading reveal-item" ref={reveal(13)}>
             <p className="section-eyebrow"><Star size={12} /> Loved by creators</p>
             <h2 className="section-title">Real results from real users</h2>
           </div>
@@ -531,7 +534,7 @@ const LandingPage: React.FC = () => {
               <div
                 key={t.handle}
                 className="testimonial-card reveal-item"
-                ref={reveal(14 + i) as any}
+                ref={reveal(14 + i)}
                 style={{ transitionDelay: `${i * 90}ms` }}
               >
                 <div className="testimonial-stars">
@@ -585,7 +588,7 @@ const LandingPage: React.FC = () => {
                 key={post.slug}
                 to={`/blog/${post.slug}`}
                 className="blog-card reveal-item"
-                ref={reveal(17 + i) as any}
+                ref={reveal(17 + i)}
                 style={{ transitionDelay: `${i * 95}ms` }}
               >
                 <div className="blog-card-thumb" style={{ background: post.bg }}>
@@ -610,7 +613,7 @@ const LandingPage: React.FC = () => {
       {/* ── Pricing ─────────────────────────────────────────── */}
       <section className="pricing" id="pricing">
         <div className="pricing-inner">
-          <div className="section-heading reveal-item" ref={reveal(20) as any}>
+          <div className="section-heading reveal-item" ref={reveal(20)}>
             <p className="section-eyebrow">Simple pricing</p>
             <h2 className="section-title">Start free, scale when you need to</h2>
             <p className="section-desc">All prices in Indian Rupees. Cancel anytime, no lock-in.</p>
@@ -620,7 +623,7 @@ const LandingPage: React.FC = () => {
               <div
                 key={plan.id}
                 className={`landing-plan-card reveal-item ${plan.popular ? 'popular' : ''}`}
-                ref={reveal(21 + i) as any}
+                ref={reveal(21 + i)}
                 style={{ transitionDelay: `${i * 90}ms` }}
               >
                 {plan.popular && <div className="landing-plan-badge">⚡ Most Popular</div>}
@@ -661,7 +664,7 @@ const LandingPage: React.FC = () => {
       </section>
 
       {/* ── CTA Banner ──────────────────────────────────────── */}
-      <section className="cta-banner reveal-item" ref={reveal(24) as any}>
+      <section className="cta-banner reveal-item" ref={reveal(24)}>
         <div className="cta-banner-inner">
           <h2 className="cta-title">Ready to automate your DMs?</h2>
           <p className="cta-desc">
@@ -678,6 +681,7 @@ const LandingPage: React.FC = () => {
       </section>
 
       {/* ── Footer ──────────────────────────────────────────── */}
+      </main>
       <footer className="landing-footer">
         <div className="footer-inner">
           <div className="footer-top">
@@ -751,7 +755,7 @@ const LandingPage: React.FC = () => {
                     className="footer-newsletter-input"
                     value={newsletterEmail}
                     onChange={(event) => setNewsletterEmail(event.target.value)}
-                    placeholder="you@email.com"
+                    aria-label="Email address for product updates" placeholder="you@email.com"
                     aria-label="Email address for product updates"
                     autoComplete="email"
                     disabled={newsletterState === 'loading'}

@@ -13,10 +13,22 @@ const RefundPage: React.FC = () => {
   const [error, setError]         = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const addFiles = (incoming: File[]) => {
+    const valid = incoming.filter((f) => f.type.startsWith('image/') && f.size <= 10 * 1024 * 1024);
+    if (valid.length !== incoming.length) {
+      setError('Only image files up to 10MB each can be attached.');
+    }
+    setScreenshots((prev) => [...prev, ...valid].slice(0, 5));
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    setScreenshots([...screenshots, ...files]);
+    addFiles(Array.from(e.target.files || []));
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    addFiles(Array.from(e.dataTransfer.files || []));
   };
 
   const removeScreenshot = (index: number) => {
@@ -24,6 +36,7 @@ const RefundPage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (loading) return;
     if (!reason.trim()) { setError('Please describe your reason for refund.'); return; }
     setLoading(true); setError(''); setSuccess('');
     try {
@@ -35,15 +48,15 @@ const RefundPage: React.FC = () => {
       const data = await submitRefundRequest(formData);
       setSuccess(data.message);
       setReason(''); setPaymentId(''); setScreenshots([]);
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-canvas py-10 px-4 sm:px-6">
+    <div className="py-2 px-0 sm:px-2">
       <div className="max-w-2xl mx-auto">
 
         <Link to="/billing" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-primary mb-6 transition-colors">
@@ -88,8 +101,9 @@ const RefundPage: React.FC = () => {
             )}
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-[var(--color-text)]">Razorpay Payment ID <span className="text-[var(--color-muted)] font-normal">(optional)</span></label>
+              <label htmlFor="refund-payment-id" className="text-sm font-medium text-[var(--color-text)]">Razorpay Payment ID <span className="text-[var(--color-muted)] font-normal">(optional)</span></label>
               <input
+                id="refund-payment-id"
                 type="text"
                 value={paymentId}
                 onChange={e => setPaymentId(e.target.value)}
@@ -99,8 +113,10 @@ const RefundPage: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-[var(--color-text)]">Reason for refund <span className="text-rose-500">*</span></label>
+              <label htmlFor="refund-reason" className="text-sm font-medium text-[var(--color-text)]">Reason for refund <span className="text-rose-500">*</span></label>
               <textarea
+                id="refund-reason"
+                maxLength={500}
                 value={reason}
                 onChange={e => setReason(e.target.value)}
                 placeholder="Please describe why you are requesting a refund..."
@@ -112,11 +128,18 @@ const RefundPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-[var(--color-text)]">Payment Screenshots <span className="text-[var(--color-muted)] font-normal">(optional)</span></label>
-              <div className="border-2 border-dashed border-[var(--color-border)] rounded-xl p-6 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors" onClick={() => fileInputRef.current?.click()}>
+              <button
+                type="button"
+                aria-label="Upload payment screenshots"
+                className="w-full border-2 border-dashed border-[var(--color-border)] rounded-xl p-6 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleDrop}
+              >
                 <Upload size={24} className="mx-auto text-[var(--color-muted)] mb-2" />
                 <p className="text-sm font-medium text-[var(--color-text)]">Click to upload</p>
-                <p className="text-xs text-[var(--color-muted)] mt-1">or drag and drop PNG, JPG up to 10MB</p>
-              </div>
+                <p className="text-xs text-[var(--color-muted)] mt-1">or drag and drop PNG, JPG up to 10MB each (max 5)</p>
+              </button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -133,8 +156,10 @@ const RefundPage: React.FC = () => {
                       <div key={idx} className="inline-flex items-center gap-2 bg-[var(--color-card-surface)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs text-[var(--color-text)]">
                         <span className="truncate max-w-[200px]">{file.name}</span>
                         <button
+                          type="button"
+                          aria-label={`Remove ${file.name}`}
                           onClick={() => removeScreenshot(idx)}
-                          className="text-[var(--color-muted)] hover:text-rose-500 transition-colors"
+                          className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--color-muted)] hover:text-rose-500 transition-colors"
                         >
                           <X size={14} />
                         </button>
@@ -148,7 +173,7 @@ const RefundPage: React.FC = () => {
             <button
               onClick={handleSubmit}
               disabled={loading || !reason.trim()}
-              className="w-full py-2.5 bg-primary text-white font-semibold text-sm rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] py-2.5 bg-primary text-white font-semibold text-sm rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {loading ? 'Submitting…' : 'Submit Refund Request'}
             </button>

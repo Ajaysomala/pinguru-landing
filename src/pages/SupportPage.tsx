@@ -77,6 +77,7 @@ const FaqItem: React.FC<{ q: string; a: string }> = ({ q, a }) => {
     <div className={`support-faq-item ${open ? 'open' : ''}`}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen(p => !p)}
         className="support-faq-trigger"
       >
@@ -108,7 +109,7 @@ const SupportPage: React.FC = () => {
         {contactCards.map((card) => (
           <article key={card.title} className="support-contact-card">
             <div className={`support-card-icon ${card.tone}`}>{card.icon}</div>
-            <h3>{card.title}</h3>
+            <h2>{card.title}</h2>
             <p>{card.desc}</p>
             {card.action}
           </article>

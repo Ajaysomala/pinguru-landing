@@ -7,6 +7,7 @@ import type { User as UserType } from '../lib/types';
 import { useAuth } from '../App';
 import '../styles/dashboard.css';
 import '../styles/settings.css';
+import { storage } from '../lib/storage';
 
 const SettingsProfileEditPage: React.FC = () => {
   const navigate = useNavigate();
@@ -24,7 +25,7 @@ const SettingsProfileEditPage: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(() => {
-    return authUser?.avatar_url || localStorage.getItem('pinguru_user_avatar') || null;
+    return authUser?.avatar_url || storage.get('pinguru_user_avatar') || null;
   });
 
   const splitDisplayName = (name?: string) => {
@@ -71,6 +72,7 @@ const SettingsProfileEditPage: React.FC = () => {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/')) { setError('Please choose an image file.'); return; }
     if (file.size > 2 * 1024 * 1024) {
       setError('Profile image must be less than 2MB.');
       return;
@@ -79,21 +81,27 @@ const SettingsProfileEditPage: React.FC = () => {
     reader.onloadend = () => {
       const result = reader.result as string;
       setAvatarPreview(result);
-      localStorage.setItem('pinguru_user_avatar', result);
+      const saved = storage.set('pinguru_user_avatar', result);
       window.dispatchEvent(new Event('pinguru_avatar_updated'));
-      setSuccess('Profile photo updated successfully.');
+      if (saved) {
+        setSuccess('Profile photo saved on this device. It is not synced to your account yet.');
+      } else {
+        setError('Photo is too large to save in this browser. Try a smaller image.');
+      }
     };
+    reader.onerror = () => setError('Could not read that image. Please try another file.');
     reader.readAsDataURL(file);
   };
 
   const handleRemoveAvatar = () => {
     setAvatarPreview(null);
-    localStorage.removeItem('pinguru_user_avatar');
+    storage.remove('pinguru_user_avatar');
     window.dispatchEvent(new Event('pinguru_avatar_updated'));
     setSuccess('Profile photo removed.');
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -107,8 +115,8 @@ const SettingsProfileEditPage: React.FC = () => {
       setUser(updated);
       setSuccess('Profile updated successfully. Redirecting to settings...');
       setTimeout(() => navigate('/settings'), 900);
-    } catch (err: any) {
-      setError(err.message || 'Failed to save profile.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to save profile.');
     } finally {
       setSaving(false);
     }
@@ -135,7 +143,7 @@ const SettingsProfileEditPage: React.FC = () => {
           <ArrowLeft size={14} />
           Back to Settings
         </Link>
-        <p className="pg-surface-kicker text-cyan-600 dark:text-cyan-400 font-mono text-xs flex items-center gap-1.5 font-bold"><Sparkles size={12} /> Profile Studio</p>
+        <p className="pg-surface-kicker text-cyan-700 dark:text-cyan-400 font-mono text-xs flex items-center gap-1.5 font-bold"><Sparkles size={12} /> Profile Studio</p>
         <h1 className="pg-surface-title text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">Edit Profile</h1>
         <p className="pg-surface-subtitle text-slate-600 dark:text-zinc-400 text-xs sm:text-sm mt-1">Update your account details and business category so onboarding and account health stay accurate.</p>
       </section>
@@ -156,7 +164,7 @@ const SettingsProfileEditPage: React.FC = () => {
       <div className="settings-section settings-edit-shell bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 backdrop-blur-md rounded-2xl p-6 lg:p-8 space-y-6 shadow-xs dark:shadow-xl">
         <div className="settings-section-header border-b border-slate-200 dark:border-white/5 pb-4">
           <div className="flex items-center gap-2">
-            <User size={16} className="text-cyan-600 dark:text-cyan-400" />
+            <User size={16} className="text-cyan-700 dark:text-cyan-400" />
             <h3 className="settings-section-title text-base font-bold text-slate-900 dark:text-white tracking-tight">Profile Details</h3>
           </div>
           <p className="settings-section-desc text-xs text-slate-600 dark:text-zinc-400 mt-1">This information appears throughout your dashboard and automation funnels.</p>
@@ -219,7 +227,7 @@ const SettingsProfileEditPage: React.FC = () => {
             <div className="settings-summary-card p-4 rounded-xl bg-slate-50 dark:bg-[#09090B]/50 border border-slate-200 dark:border-white/5">
               <div>
                 <p className="settings-summary-label text-[11px] font-semibold text-slate-600 dark:text-zinc-400">Instagram Handle</p>
-                <p className="settings-summary-value text-xs font-mono text-cyan-600 dark:text-cyan-400 mt-0.5">
+                <p className="settings-summary-value text-xs font-mono text-cyan-700 dark:text-cyan-400 mt-0.5">
                   {user?.instagram_connected ? (user.instagram_username ? `@${user.instagram_username}` : 'Connected') : 'Not connected'}
                 </p>
               </div>
@@ -228,21 +236,21 @@ const SettingsProfileEditPage: React.FC = () => {
 
           <div className="settings-edit-grid">
             <div>
-              <label className="settings-field-label">First Name</label>
+              <label className="settings-field-label" htmlFor="profile-first-name">First Name</label>
               <input
                 type="text"
                 className="settings-field-input"
-                value={firstName}
+                id="profile-first-name" autoComplete="given-name" value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder="First name"
               />
             </div>
             <div>
-              <label className="settings-field-label">Last Name</label>
+              <label className="settings-field-label" htmlFor="profile-last-name">Last Name</label>
               <input
                 type="text"
                 className="settings-field-input"
-                value={lastName}
+                id="profile-last-name" autoComplete="family-name" value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder="Last name"
               />
@@ -254,7 +262,7 @@ const SettingsProfileEditPage: React.FC = () => {
               <BriefcaseBusiness size={14} />
               Business Category
             </label>
-            <select className="settings-field-input settings-field-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <select id="profile-category" aria-label="Business category" className="settings-field-input settings-field-select" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">Select category...</option>
               {BUSINESS_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>

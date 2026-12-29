@@ -44,12 +44,17 @@ export default {
         display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
         mono:    ['JetBrains Mono', 'monospace'],
       },
+      spacing: {
+        '4.5': '1.125rem',
+      },
       borderRadius: {
         card: '16px',
         xl:   '18px',
         '2xl':'24px',
       },
       boxShadow: {
+        xs:   '0 1px 2px rgba(0, 0, 0, 0.05)',
+        '2xs': '0 1px 1px rgba(0, 0, 0, 0.04)',
         card:  '0 4px 24px -2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)',
         modal: '0 24px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.1)',
         btn:   '0 4px 20px rgba(99, 102, 241, 0.35)',

@@ -29,6 +29,7 @@
     <link rel="mask-icon" href="/favicon.svg" color="#6366F1" />
     <title>PinGuru – Instagram DM Automation & Growth Suite</title>
 
+    <link rel="preconnect" href="https://api.pinguru.me" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -37,12 +38,30 @@
     />
 
     <script>
+      // Pre-paint theme: resolve before first paint so there is no
+      // light-flash for dark users (default theme is dark).
       (function () {
-        var redirect = sessionStorage.redirect;
-        delete sessionStorage.redirect;
-        if (redirect && redirect !== location.href) {
-          history.replaceState(null, null, redirect);
-        }
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('pinguru_theme');
+          if (saved === 'dark' || saved === 'light') theme = saved;
+        } catch (e) { /* blocked storage: keep default */ }
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.classList.add(theme);
+        root.style.colorScheme = theme;
+        root.style.backgroundColor = theme === 'dark' ? '#09090B' : '#F8FAFC';
+      })();
+    </script>
+    <script>
+      (function () {
+        try {
+          var redirect = sessionStorage.redirect;
+          delete sessionStorage.redirect;
+          if (redirect && redirect !== location.href) {
+            history.replaceState(null, null, redirect);
+          }
+        } catch (e) { /* blocked storage */ }
       })();
     </script>
     <script type="application/ld+json">
@@ -89,7 +108,7 @@
     }
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-slate-900 antialiased selection:bg-violet-500/20 selection:text-violet-700">
+  <body class="antialiased selection:bg-violet-500/20 selection:text-violet-700">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

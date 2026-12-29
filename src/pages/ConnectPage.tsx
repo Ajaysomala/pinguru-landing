@@ -12,6 +12,7 @@ import {
 import { Card3D } from '../components/ui/Card3D';
 import { getInstagramStatus, getInstagramAuthUrl, disconnectInstagram, refreshInstagramToken } from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import '../styles/connect.css';
 
 export const ConnectPage: React.FC = () => {
   const { showToast } = useToast();
@@ -33,6 +34,7 @@ export const ConnectPage: React.FC = () => {
     setError(null);
     try {
       const data = await getInstagramStatus();
+      if (!data) throw new Error('Session expired. Please sign in again.');
       setStatus(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to retrieve Instagram status');
@@ -55,7 +57,7 @@ export const ConnectPage: React.FC = () => {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to initiate Meta OAuth';
-      showToast(msg);
+      showToast(msg, 'error');
       setIsActionLoading(false);
     }
   };
@@ -71,7 +73,7 @@ export const ConnectPage: React.FC = () => {
       await fetchStatus();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to disconnect account';
-      showToast(msg);
+      showToast(msg, 'error');
     } finally {
       setIsActionLoading(false);
     }
@@ -85,7 +87,7 @@ export const ConnectPage: React.FC = () => {
       await fetchStatus();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to refresh token';
-      showToast(msg);
+      showToast(msg, 'error');
     } finally {
       setIsActionLoading(false);
     }
@@ -93,9 +95,20 @@ export const ConnectPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="h-64 rounded-2xl bg-[#121218]/80 animate-pulse border border-white/10 backdrop-blur-md" />
-        <div className="h-48 rounded-2xl bg-[#121218]/80 animate-pulse border border-white/10 backdrop-blur-md" />
+      <div className="space-y-6" role="status" aria-label="Loading Instagram status">
+        <div className="h-64 rounded-2xl bg-slate-200/70 dark:bg-[#121218]/80 animate-pulse border border-slate-200 dark:border-white/10 backdrop-blur-md" />
+        <div className="h-48 rounded-2xl bg-slate-200/70 dark:bg-[#121218]/80 animate-pulse border border-slate-200 dark:border-white/10 backdrop-blur-md" />
+      </div>
+    );
+  }
+
+  if (error && !status) {
+    return (
+      <div className="p-8 bg-white dark:bg-[#121218]/90 border border-rose-500/30 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-12 shadow-xl" role="alert">
+        <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Couldn&apos;t check your Instagram connection</h2>
+        <p className="text-sm text-slate-600 dark:text-zinc-300">{error}</p>
+        <button onClick={fetchStatus} className="min-h-[44px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-semibold rounded-xl cursor-pointer">Try again</button>
       </div>
     );
   }
@@ -163,19 +176,21 @@ export const ConnectPage: React.FC = () => {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-200 dark:border-white/10">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-[2.5px] shadow-lg shadow-purple-500/20 shrink-0">
-                <div className="w-full h-full bg-white dark:bg-[#181822] rounded-[13px] flex items-center justify-center text-slate-900 dark:text-white text-xl font-black">
-                  {status?.username ? status.username.slice(0, 2).toUpperCase() : 'IG'}
+                <div className="w-full h-full bg-white dark:bg-[#181822] rounded-[13px] flex items-center justify-center text-slate-900 dark:text-white text-xl font-black overflow-hidden">
+                  {status?.profile_picture ? (
+                    <img src={status.profile_picture} alt={status.username ? `@${status.username} profile picture` : 'Instagram profile picture'} className="w-full h-full object-cover" />
+                  ) : status?.username ? status.username.slice(0, 2).toUpperCase() : 'IG'}
                 </div>
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-mono">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-mono pg-wrap-anywhere">
                     {status?.connected ? `@${status.username}` : 'No Account Connected'}
                   </h2>
                   <span
                     className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-bold border ${
                       status?.connected
-                        ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]'
+                        ? 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]'
                         : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-white/10'
                     }`}
                   >
@@ -194,7 +209,7 @@ export const ConnectPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 text-xs font-mono">
               <div className="bg-slate-50 dark:bg-[#181822] p-3.5 rounded-xl border border-slate-200 dark:border-white/10">
                 <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase block font-sans font-bold">API State</span>
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold flex items-center gap-1.5 mt-1 text-[11px]">
+                <span className="text-cyan-700 dark:text-cyan-400 font-semibold flex items-center gap-1.5 mt-1 text-[11px]">
                   <Radio className="w-3 h-3 animate-pulse text-cyan-500 dark:text-cyan-400" />
                   {status?.connected ? 'Active & Live' : 'Standby'}
                 </span>
@@ -214,7 +229,7 @@ export const ConnectPage: React.FC = () => {
               <h3 className="text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
                 Approved Meta Graph API Permissions
               </h3>
-              <span className="text-[11px] text-cyan-600 dark:text-cyan-400 font-mono font-bold">
+              <span className="text-[11px] text-cyan-700 dark:text-cyan-400 font-mono font-bold">
                 {status?.connected ? 'Active' : 'Pending Authorization'}
               </span>
             </div>
@@ -243,10 +258,10 @@ export const ConnectPage: React.FC = () => {
                   className="p-4 bg-slate-50 dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl space-y-1.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-indigo-600 dark:text-indigo-400 font-bold truncate">
+                    <span className="text-xs font-mono text-indigo-700 dark:text-indigo-300 font-bold pg-wrap-anywhere">
                       {p.scope}
                     </span>
-                    <CheckCircle2 className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-cyan-700 dark:text-cyan-400 shrink-0" />
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-normal">
                     {p.description}

@@ -115,7 +115,7 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
 
             <button
               onClick={handleResetChat}
-              className="text-[11px] text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              className="text-xs text-slate-600 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white flex items-center gap-1 px-3 min-h-[40px] rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Reset</span>
@@ -132,7 +132,7 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
                 <button
                   key={kw}
                   onClick={() => handleQuickKeyword(kw)}
-                  className="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-white/5 hover:bg-indigo-100 dark:hover:bg-indigo-600/20 text-indigo-600 dark:text-cyan-400 font-mono text-[11px] font-semibold border border-indigo-200 dark:border-cyan-500/30 shadow-2xs transition-all whitespace-nowrap active:scale-95 shrink-0 cursor-pointer"
+                  className="px-3 min-h-[40px] rounded-full bg-indigo-50 dark:bg-white/5 hover:bg-indigo-100 dark:hover:bg-indigo-600/20 text-indigo-600 dark:text-cyan-400 font-mono text-[11px] font-semibold border border-indigo-200 dark:border-cyan-500/30 shadow-2xs transition-all whitespace-nowrap active:scale-95 shrink-0 cursor-pointer"
                 >
                   #{kw}
                 </button>
@@ -143,7 +143,7 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
           {/* Chat Messages Body */}
           <div className="p-3.5 sm:p-5 flex-1 overflow-y-auto space-y-3 min-h-[220px] max-h-[320px]">
             {messages.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-500 dark:text-zinc-500 space-y-2">
+              <div className="py-12 text-center text-xs text-slate-500 dark:text-zinc-400 space-y-2">
                 <Sparkles className="w-6 h-6 mx-auto text-slate-400 dark:text-zinc-600 animate-pulse" />
                 <p>Send a message below to test your active keywords.</p>
               </div>
@@ -160,9 +160,9 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
                         : 'bg-white dark:bg-[#181824] text-slate-900 dark:text-zinc-100 border border-slate-200 dark:border-white/10 rounded-tl-none shadow-xs'
                     }`}
                   >
-                    <p className="whitespace-pre-wrap">{m.text}</p>
+                    <p className="whitespace-pre-wrap pg-wrap-anywhere">{m.text}</p>
                   </div>
-                  <span className="text-[9px] text-slate-500 dark:text-zinc-500 px-1 font-mono">{m.timestamp}</span>
+                  <span className="text-[9px] text-slate-500 dark:text-zinc-400 px-1 font-mono">{m.timestamp}</span>
                 </div>
               ))
             )}
@@ -178,7 +178,7 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
 
           {lastMatchResult && (
             <div className="px-3.5 py-1.5 bg-cyan-50 dark:bg-cyan-500/10 border-t border-cyan-200 dark:border-cyan-500/30 text-[10px] text-cyan-700 dark:text-cyan-400 flex items-center gap-1 font-mono font-semibold">
-              <CheckCircle2 className="w-3 h-3 text-cyan-600 dark:text-cyan-400 shrink-0" />
+              <CheckCircle2 className="w-3 h-3 text-cyan-700 dark:text-cyan-400 shrink-0" />
               <span className="truncate">{lastMatchResult}</span>
             </div>
           )}
@@ -187,16 +187,19 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
           <div className="p-2.5 sm:p-3 bg-white dark:bg-[#121218] border-t border-slate-200 dark:border-white/10 flex items-center gap-2">
             <input
               type="text"
+              aria-label="Test message"
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
               placeholder="Type test keyword or message..."
-              className="flex-1 bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[38px]"
+              className="flex-1 bg-slate-50 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 min-h-[44px]"
             />
             <button
+              type="button"
+              aria-label="Send test message"
               onClick={handleSend}
               disabled={!inputVal.trim()}
-              className="min-h-[38px] px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1 shadow-md active:scale-95 disabled:opacity-40 transition-all cursor-pointer"
+              className="min-h-[44px] min-w-[44px] px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1 shadow-md active:scale-95 disabled:opacity-40 transition-all cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
             </button>

@@ -8,6 +8,8 @@ import { createRule, getInstagramMedia, updateRule } from '../../lib/api';
 import type { InstagramMediaItem, Rule, RuleCreatePayload, TriggerType, RuleButton } from '../../lib/types';
 import { Modal } from '../ui/Modal';
 import { useAuth } from '../../App';
+import '../../styles/rules.css';
+import '../../styles/auth.css';
 
 export type RuleSeed = Partial<RuleCreatePayload> & { name?: string };
 
@@ -561,7 +563,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
   const lockBadge = (unlocked: boolean, tier: string) => {
     if (unlocked) return null;
-    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 999, background: '#F1F5F9', color: '#64748B', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}><Lock size={9} />{tier}</span>;
+    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 999, background: '#E2E8F0', color: '#334155', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}><Lock size={9} />{tier}</span>;
   };
 
   const canSubmit = (): boolean => {
@@ -578,10 +580,20 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     return true;
   };
 
+  const missingRequirements = (): string[] => {
+    const missing: string[] = [];
+    if (!triggerType) missing.push('choose a trigger');
+    if (triggerType === 'keyword' && keywords.length === 0) missing.push('add at least one keyword');
+    if (triggerType === 'comment' && !anyCommentKeyword && keywords.length === 0) missing.push('add a keyword or enable any-comment');
+    if (triggerType === 'comment' && commentTarget === 'specific' && !selectedMediaId) missing.push('select a post or reel');
+    if (!template.trim()) missing.push('write the DM reply message');
+    return missing;
+  };
+
   const currentGuide = RULE_GUIDES[triggerType ?? 'keyword'];
 
   const handleSubmit=async()=>{
-    if(!triggerType||!canSubmit()) return;
+    if(loading||!triggerType||!canSubmit()) return;
     setLoading(true); setError('');
     const cleanTemplates = publicCommentReplyTemplates.map(t => t.trim()).filter(Boolean);
     const validButtons = dmButtons
@@ -665,7 +677,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                     {opt.desc}
                   </div>
                 </div>
-                <ArrowRight size={16} className="text-slate-400 dark:text-zinc-500 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowRight size={16} className="text-slate-400 dark:text-zinc-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
               </button>
             ))}
           </div>
@@ -966,13 +978,14 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setDmButtons(dmButtons.filter((_, i) => i !== bIdx))}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', padding: '2px' }}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', padding: '2px', minWidth: 44, minHeight: 44 }}
+                          aria-label={`Delete button ${bIdx + 1}`}
                           title="Delete Button"
                         >
                           <Trash2 size={13} />
                         </button>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <div className="rb-button-fields" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
                             <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">Button Title</label>
@@ -1047,7 +1060,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 <div className="rb-field-shell" style={{ marginBottom:14 }}>
                   <div className="wizard-toggle-row compact">
                     <span className="wizard-toggle-label">Publicly reply to comments {lockBadge(isPro,'pro')}</span>
-                    <button type="button" onClick={()=>isPro&&setPublicCommentReplyEnabled(p=>!p)} className={`wizard-switch ${publicCommentReplyEnabled?'on':''}`} disabled={!isPro}><span/></button>
+                    <button type="button" role="switch" aria-checked={publicCommentReplyEnabled} aria-label="Public comment reply" onClick={()=>isPro&&setPublicCommentReplyEnabled(p=>!p)} className={`wizard-switch ${publicCommentReplyEnabled?'on':''}`} disabled={!isPro}><span/></button>
                   </div>
                   {publicCommentReplyEnabled&&(
                     <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1130,7 +1143,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 {/* Ask to follow */}
                 <div className="wizard-toggle-row compact">
                   <span className="wizard-toggle-label">Ask to follow before DM {lockBadge(isStarterOrPro,'starter')}</span>
-                  <button type="button" onClick={()=>isStarterOrPro&&setAskFollowBeforeDm(p=>!p)} className={`wizard-switch ${askFollowBeforeDm?'on':''}`} disabled={!isStarterOrPro} aria-label="Toggle ask to follow"><span/></button>
+                  <button type="button" onClick={()=>isStarterOrPro&&setAskFollowBeforeDm(p=>!p)} className={`wizard-switch ${askFollowBeforeDm?'on':''}`} disabled={!isStarterOrPro} role="switch" aria-checked={askFollowBeforeDm} aria-label="Ask to follow before DM"><span/></button>
                 </div>
 
                 {/* In-DM Lead / Email Capture Toggle */}
@@ -1142,7 +1155,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       onClick={() => isStarterOrPro && setCaptureEmailEnabled(p => !p)}
                       className={`wizard-switch ${captureEmailEnabled && isStarterOrPro ? 'on' : ''}`}
                       disabled={!isStarterOrPro}
-                      aria-label="Toggle email capture"
+                      role="switch" aria-checked={captureEmailEnabled} aria-label="Capture email before DM"
                     >
                       <span />
                     </button>
@@ -1191,7 +1204,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       {replyDelaySeconds === 0 ? '0s (Instant)' : `${replyDelaySeconds}s delay`}
                     </span>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }} role="group" aria-label="Reply delay">
                     {[
                       { sec: 0, label: '0s (Instant)' },
                       { sec: 3, label: '3s (Safe)' },
@@ -1202,8 +1215,9 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       <button
                         key={opt.sec}
                         type="button"
+                        aria-pressed={replyDelaySeconds === opt.sec}
                         onClick={() => setReplyDelaySeconds(opt.sec)}
-                        className={`flex-1 py-1.5 px-1 rounded-lg text-xs transition-all cursor-pointer ${
+                        className={`flex-1 min-w-[92px] min-h-[44px] py-2 px-2 rounded-lg text-xs whitespace-nowrap transition-all cursor-pointer ${
                           replyDelaySeconds === opt.sec
                             ? 'bg-indigo-500/10 border-1.5 border-indigo-500 text-indigo-600 dark:text-indigo-400 font-bold'
                             : 'bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white font-medium'
@@ -1227,7 +1241,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       onClick={() => isPro && setShowAttachmentInput(p => !p)}
                       className={`wizard-switch ${showAttachmentInput && isPro ? 'on' : ''}`}
                       disabled={!isPro}
-                      aria-label="Toggle media attachment"
+                      role="switch" aria-checked={showAttachmentInput && isPro} aria-label="Media attachment"
                     >
                       <span />
                     </button>
@@ -1276,10 +1290,15 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
               {error&&(
                 <div style={{ display:'flex',alignItems:'flex-start',gap:10,padding:'12px 16px',background:'var(--color-danger-light)',border:'1px solid rgba(244,63,94,0.2)',borderRadius:12,marginBottom:16 }}>
                   <AlertCircle size={15} style={{ color:'var(--color-danger)',flexShrink:0,marginTop:1 }}/>
-                  <p style={{ fontSize:'0.875rem',color:'#9F1239' }}>{error}</p>
+                  <p className="text-rose-800 dark:text-rose-200" style={{ fontSize:'0.875rem' }} role="alert">{error}</p>
                 </div>
               )}
 
+              {!canSubmit() && missingRequirements().length > 0 && (
+                <p className="text-sm text-slate-600 dark:text-zinc-300 mb-3" role="status">
+                  To {editing ? 'save' : 'create'} this rule: {missingRequirements().join(', ')}.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={handleSubmit}

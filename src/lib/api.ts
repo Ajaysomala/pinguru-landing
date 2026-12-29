@@ -58,17 +58,20 @@ function mapUiTriggerToBackend(trigger: RuleCreatePayload['trigger_type']): stri
   return trigger;
 }
 
-function mapRule(rule: BackendRule): Rule {
+function mapRule(input: BackendRule): Rule {
+  // Backend payloads are not trusted: a null/malformed rule must not crash
+  // list rendering or search (audit A9).
+  const rule = (input && typeof input === 'object' ? input : {}) as BackendRule;
   const commentTemplates = Array.isArray(rule.public_comment_reply_templates) && rule.public_comment_reply_templates.length > 0
-    ? rule.public_comment_reply_templates
-    : (rule.public_comment_reply_template ? [rule.public_comment_reply_template] : []);
+    ? rule.public_comment_reply_templates.filter((t): t is string => typeof t === 'string')
+    : (typeof rule.public_comment_reply_template === 'string' && rule.public_comment_reply_template ? [rule.public_comment_reply_template] : []);
 
   return {
     id: String(rule.id ?? rule._id ?? ''),
-    name: rule.name,
-    trigger_type: mapBackendTriggerToUi(rule.trigger_type),
-    keywords: rule.keywords ?? [],
-    response_template: rule.response_template ?? rule.reply_message ?? '',
+    name: typeof rule.name === 'string' && rule.name ? rule.name : 'Untitled rule',
+    trigger_type: mapBackendTriggerToUi(typeof rule.trigger_type === 'string' ? rule.trigger_type : ''),
+    keywords: Array.isArray(rule.keywords) ? rule.keywords.filter((k): k is string => typeof k === 'string') : [],
+    response_template: typeof rule.response_template === 'string' ? rule.response_template : typeof rule.reply_message === 'string' ? rule.reply_message : '',
     comment_target_type: rule.comment_target_type,
     comment_media_filter: rule.comment_media_filter,
     comment_media_id: rule.comment_media_id,
@@ -98,19 +101,20 @@ function asErrorMessage(input: unknown, fallback: string): string {
   if (!input) return fallback;
   if (typeof input === 'string') return input;
   if (Array.isArray(input)) {
-    const parts = input.map((item) => asErrorMessage(item, '')).filter(Boolean);
+    const parts = input.map((item) => {
+      // FastAPI 422 entries look like { loc: [...], msg: '...', type: '...' }
+      if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).msg === 'string') {
+        return (item as Record<string, unknown>).msg as string;
+      }
+      return asErrorMessage(item, '');
+    }).filter(Boolean);
     return parts.length > 0 ? parts.join(', ') : fallback;
   }
   if (typeof input === 'object') {
     const obj = input as Record<string, unknown>;
     const nested = obj.detail ?? obj.message ?? obj.error;
     if (nested && nested !== input) return asErrorMessage(nested, fallback);
-    try {
-      const serialized = JSON.stringify(input);
-      return serialized || fallback;
-    } catch {
-      return fallback;
-    }
+    return fallback;
   }
   return fallback;
 }
@@ -171,7 +175,7 @@ export function refreshCsrfToken(): Promise<string> {
   if (!csrfRefresh) {
     csrfRefresh = (async () => {
       try {
-        const res = await fetch(`${API}/auth/csrf`, { credentials: 'include' });
+        const res = await fetch(`${API}/auth/csrf`, { credentials: 'include', signal: timeoutSignal() });
         if (!res.ok) return '';
         captureCsrfToken(await res.json().catch(() => null));
         return csrfToken;
@@ -185,6 +189,37 @@ export function refreshCsrfToken(): Promise<string> {
   return csrfRefresh;
 }
 
+// ── Request timeout + central 401 handling ────────────────────────────────────
+// Every request gets a hard timeout so a hung API can never leave the app on
+// a permanent spinner (audit A1). A 401 from a protected endpoint dispatches
+// one `pg:unauthorized` event; App listens, flips auth state, and the route
+// guard redirects to /login preserving the return path (audit A5). Public
+// auth endpoints (login/register/verify/...) and the /auth/me probe are
+// excluded — their callers handle 401 themselves.
+
+export const UNAUTHORIZED_EVENT = 'pg:unauthorized';
+const REQUEST_TIMEOUT_MS = 10000;
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-otp', '/auth/forgot-password', '/auth/csrf', '/auth/me', '/auth/logout'];
+let unauthorizedDispatchedAt = 0;
+
+function timeoutSignal(callerSignal?: AbortSignal | null): AbortSignal {
+  const timeout = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+    ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    : (() => { const c = new AbortController(); setTimeout(() => c.abort(new Error('Request timed out')), REQUEST_TIMEOUT_MS); return c.signal; })();
+  if (callerSignal && typeof AbortSignal !== 'undefined' && 'any' in AbortSignal) {
+    return AbortSignal.any([callerSignal, timeout]);
+  }
+  return callerSignal ?? timeout;
+}
+
+function notifyUnauthorized(path: string): void {
+  if (PUBLIC_AUTH_PATHS.some((p) => path.startsWith(p))) return;
+  const now = Date.now();
+  if (now - unauthorizedDispatchedAt < 2000) return; // one redirect, not a storm
+  unauthorizedDispatchedAt = now;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+}
+
 async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const method = (options.method || 'GET').toUpperCase();
   const isStateChanging = !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method);
@@ -195,11 +230,26 @@ async function authFetch(path: string, options: RequestInit = {}): Promise<Respo
     headers['Content-Type'] = 'application/json';
   }
 
-  const send = () => fetch(`${API}${path}`, {
-    credentials: 'include',
-    ...options,
-    headers,
-  });
+  const send = async (): Promise<Response> => {
+    let res: Response;
+    try {
+      res = await fetch(`${API}${path}`, {
+        credentials: 'include',
+        ...options,
+        headers,
+        signal: timeoutSignal(options.signal),
+      });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'TimeoutError' || name === 'AbortError') {
+        if (options.signal?.aborted) throw err; // caller aborted on purpose
+        throw new Error('Request timed out. Please check your connection and try again.');
+      }
+      throw new Error('Could not reach PinGuru servers. Please check your connection and try again.');
+    }
+    if (res.status === 401) notifyUnauthorized(path);
+    return res;
+  };
 
   if (!isStateChanging) return send();
 
@@ -233,7 +283,7 @@ export async function submitRefundRequest(formData: FormData): Promise<{ message
     method: 'POST',
     body: formData,
   });
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok) throw new Error(asErrorMessage(data, 'Failed to submit refund request'));
   return data;
 }
@@ -259,8 +309,8 @@ export async function registerUser(
     method: 'POST',
     body: JSON.stringify({ email, password, first_name: firstName, last_name: lastName, business_category: businessCategory }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Registration failed');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Registration failed');
 }
 
 export const register = registerUser;
@@ -274,15 +324,15 @@ export async function verifyEmailOtp(email: string, otp: string) {
 
 export async function resendEmailOtp(email: string) {
   const res = await authFetch('/auth/resend-otp', { method: 'POST', body: JSON.stringify({ email }) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to resend OTP');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to resend OTP');
 }
 
 export async function requestPasswordReset(email: string): Promise<{ message: string }> {
   const res = await authFetch('/auth/forgot-password/request', { method: 'POST', body: JSON.stringify({ email }) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to request password reset');
-  return data;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to request password reset');
+  return { message: typeof data?.message === 'string' ? data.message : 'If an account exists, a reset code has been sent.' };
 }
 
 export async function resetPassword(email: string, resetToken: string, newPassword: string): Promise<{ message: string }> {
@@ -290,14 +340,23 @@ export async function resetPassword(email: string, resetToken: string, newPasswo
     method: 'POST',
     body: JSON.stringify({ email, reset_token: resetToken, new_password: newPassword }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to reset password');
-  return data;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to reset password');
+  return { message: typeof data?.message === 'string' ? data.message : 'Password reset successful.' };
 }
 
-export async function logout() {
-  try { await authFetch('/auth/logout', { method: 'POST' }); } catch {
-    // Ignore network failures — still clear local session redirect.
+export async function logout(): Promise<void> {
+  let ok = false;
+  try {
+    const res = await authFetch('/auth/logout', { method: 'POST' });
+    ok = res.ok || res.status === 401; // already signed out server-side
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // Do not redirect to /login while the session cookie may still be valid:
+    // PublicOnly would bounce straight back to the dashboard (audit A12).
+    throw new Error('Sign out failed. Please check your connection and try again.');
   }
   csrfToken = '';
   window.location.href = '/login';
@@ -318,14 +377,15 @@ export async function getProfile(): Promise<User | null> {
   const res = await authFetch('/auth/me');
   // Return unauthenticated state for route guards to handle without full-page reload loops.
   if (res.status === 401) return null;
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to get profile');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get profile');
+  if (!data || typeof data !== 'object') throw new Error('Unexpected response from server. Please try again.');
   const rawPlan = String(data.plan || 'free').toLowerCase();
   const normalizedPlan: 'free' | 'starter' | 'pro' =
     rawPlan.includes('pro') ? 'pro' :
     rawPlan.includes('starter') ? 'starter' : 'free';
   return {
-    ...data,
+    ...(data as unknown as User),
     plan: normalizedPlan,
   };
 }
@@ -333,9 +393,9 @@ export async function getProfile(): Promise<User | null> {
 export async function updateOnboarding(payload: { first_name: string; last_name: string; business_category: string }) {
   const displayName = [payload.first_name, payload.last_name].filter(Boolean).join(' ').trim();
   const res = await authFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ ...payload, display_name: displayName || payload.first_name, onboarding_complete: true }) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to update profile');
-  return data as User;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to update profile');
+  return (data ?? {}) as unknown as User;
 }
 
 export async function updateProfile(payload: Partial<User>) {
@@ -343,22 +403,23 @@ export async function updateProfile(payload: Partial<User>) {
   const body: Record<string, unknown> = { ...payload };
   if (displayName) body.display_name = displayName;
   const res = await authFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify(body) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to update profile');
-  return data as User;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to update profile');
+  return (data ?? {}) as unknown as User;
 }
 
 export async function requestDataDeletion() {
   const res = await authFetch('/auth/data-deletion', { method: 'POST' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to request data deletion');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to request data deletion');
 }
 
 export async function getDashboardStats(): Promise<DashboardStats | null> {
   const res = await authFetch('/dashboard/stats');
-  if (res.status === 401) { window.location.href = '/login'; return null; }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to get stats');
+  if (res.status === 401) return null;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get stats');
+  if (!data) throw new Error('Unexpected response from server. Please try again.');
   const dmLimit = typeof data.dm_limit === 'number' ? data.dm_limit : null;
   const dmRemaining = typeof data.dm_remaining === 'number' ? data.dm_remaining : null;
   const apiSent = typeof data.dms_sent_this_month === 'number'
@@ -369,7 +430,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
   const derivedSent = apiSent ?? ((typeof dmLimit === 'number' && dmLimit > 0 && typeof dmRemaining === 'number') ? Math.max(0, dmLimit - dmRemaining) : 0);
   return {
     dms_sent_this_month: derivedSent,
-    active_rules: data.active_rules ?? 0,
+    active_rules: typeof data.active_rules === 'number' ? data.active_rules : 0,
     dm_limit: dmLimit,
     dm_remaining: dmRemaining,
     plan: String(data.plan ?? 'free').toLowerCase(),
@@ -378,7 +439,7 @@ export async function getDashboardStats(): Promise<DashboardStats | null> {
     analytics_tier: data.analytics_tier === 'premium' ? 'premium' : 'basic',
     premium_analytics_enabled: Boolean(data.premium_analytics_enabled),
     avg_dms_per_day_30d: typeof data.avg_dms_per_day_30d === 'number' ? data.avg_dms_per_day_30d : null,
-    best_day_30d: data.best_day_30d && typeof data.best_day_30d === 'object' ? data.best_day_30d : null,
+    best_day_30d: data.best_day_30d && typeof data.best_day_30d === 'object' && typeof (data.best_day_30d as Record<string, unknown>).date === 'string' && typeof (data.best_day_30d as Record<string, unknown>).sent === 'number' ? data.best_day_30d as { date: string; sent: number } : null,
     dm_failed_this_month: typeof data.dm_failed_this_month === 'number' ? data.dm_failed_this_month : undefined,
     peak_hour_utc: typeof data.peak_hour_utc === 'number' ? data.peak_hour_utc : null,
     busiest_weekday: typeof data.busiest_weekday === 'string' ? data.busiest_weekday : null,
@@ -389,9 +450,8 @@ export const getStats = getDashboardStats;
 
 export async function getRules(): Promise<{ rules: Rule[] }> {
   const res = await authFetch('/automation/rules');
-  if (res.status === 401) { window.location.href = '/login'; return { rules: [] }; }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to get rules');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get rules');
   const rules = Array.isArray(data?.rules) ? data.rules.map((r: BackendRule) => mapRule(r)) : [];
   return { rules };
 }
@@ -426,9 +486,10 @@ export async function createRule(payload: RuleCreatePayload): Promise<Rule> {
     ask_follow_before_dm: payload.ask_follow_before_dm,
   };
   const res = await authFetch('/automation/rules', { method: 'POST', body: JSON.stringify(backendPayload) });
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok) throw new Error(asErrorMessage(data, 'Failed to create rule'));
-  return mapRule((data?.rule ?? data) as BackendRule);
+  if (!data) throw new Error('Unexpected response from server. Please try again.');
+  return mapRule(((data as Record<string, unknown>).rule ?? data) as BackendRule);
 }
 
 export async function updateRule(ruleId: string, payload: Partial<RuleCreatePayload>): Promise<Rule> {
@@ -462,8 +523,8 @@ export async function updateRule(ruleId: string, payload: Partial<RuleCreatePayl
   if (payload.ask_follow_before_dm !== undefined) backendPayload.ask_follow_before_dm = payload.ask_follow_before_dm;
 
   const res = await authFetch(`/automation/rules/${ruleId}`, { method: 'PUT', body: JSON.stringify(backendPayload) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to update rule');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to update rule');
   const refreshed = await getRules();
   const found = refreshed.rules.find((r) => r.id === ruleId);
   if (!found) throw new Error('Rule updated but could not refresh latest state');
@@ -472,27 +533,26 @@ export async function updateRule(ruleId: string, payload: Partial<RuleCreatePayl
 
 export async function toggleRule(ruleId: string): Promise<{ rule_id: string; is_active: boolean }> {
   const res = await authFetch(`/automation/rules/${ruleId}/toggle`, { method: 'PATCH' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to toggle rule');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to toggle rule');
   return {
-    rule_id: String(data.rule_id ?? ruleId),
-    is_active: Boolean(data.is_active),
+    rule_id: String(data?.rule_id ?? ruleId),
+    is_active: Boolean(data?.is_active),
   };
 }
 
 export async function deleteRule(ruleId: string): Promise<void> {
   const res = await authFetch(`/automation/rules/${ruleId}`, { method: 'DELETE' });
   if (!res.ok) {
-    const data = await res.json();
-    throw new Error(data.detail || 'Failed to delete rule');
+    const data = await readJson(res);
+    throw createApiRequestError(res.status, data, 'Failed to delete rule');
   }
 }
 
 export async function getAnalytics(days: 7 | 30 = 7): Promise<AnalyticsData[]> {
   const res = await authFetch('/dashboard/dm-logs?limit=500');
-  if (res.status === 401) { window.location.href = '/login'; return []; }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to get analytics');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get analytics');
   const logs = Array.isArray(data?.logs) ? data.logs : [];
 
   const cutoff = new Date();
@@ -525,18 +585,19 @@ export async function getAnalytics(days: 7 | 30 = 7): Promise<AnalyticsData[]> {
 
 export async function getPlans() {
   const res = await authFetch('/plans');
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to get plans');
-  return data;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get plans');
+  return data ?? {};
 }
 
 export async function getPlanStatus(): Promise<PlanStatus> {
   const res = await authFetch('/plans/status', { method: 'GET' });
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok) {
     throw createApiRequestError(res.status, data, 'Failed to fetch plan status');
   }
-  return data as PlanStatus;
+  if (!data) throw new Error('Unexpected response from server. Please try again.');
+  return data as unknown as PlanStatus;
 }
 
 type CheckoutSession = {
@@ -567,7 +628,7 @@ export async function createPlanCheckout(
   let data: CheckoutSession | null = null;
   const contentType = res.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
-    data = await res.json() as CheckoutSession;
+    data = await readJson(res) as CheckoutSession | null;
   } else {
     const text = await res.text();
     if (!res.ok) {
@@ -595,23 +656,23 @@ export async function createPlanCheckout(
 
 export async function getCustomerPortalUrl(): Promise<{ portal_url: string }> {
   const res = await authFetch('/billing/portal', { method: 'POST' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to get portal URL');
-  return data;
+  const data = await readJson(res);
+  if (!res.ok || typeof data?.portal_url !== 'string') throw createApiRequestError(res.status, data, 'Failed to get portal URL');
+  return { portal_url: data.portal_url };
 }
 
 export async function cancelPendingCheckout(): Promise<{ cancelled: boolean; message?: string }> {
   const res = await authFetch('/billing/cancel-pending', { method: 'POST' });
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to cancel pending checkout');
-  return data as { cancelled: boolean; message?: string };
+  return { cancelled: Boolean(data?.cancelled), message: typeof data?.message === 'string' ? data.message : undefined };
 }
 
 export async function requestRefund(reason: string, paymentId?: string): Promise<{ message: string }> {
   const res = await authFetch('/billing/refund', { method: 'POST', body: JSON.stringify({ reason, payment_id: paymentId || null }) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || 'Failed to submit refund request');
-  return data;
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to submit refund request');
+  return { message: typeof data?.message === 'string' ? data.message : 'Refund request submitted.' };
 }
 
 export async function getInstagramStatus() {
@@ -621,17 +682,18 @@ export async function getInstagramStatus() {
   ]);
 
   if (meRes.status === 401) return null;
-  const me = await meRes.json();
-  const stats = statsRes.ok ? await statsRes.json() : {};
-
-  if (!meRes.ok) return null;
+  const me = await readJson(meRes);
+  if (!meRes.ok || !me) {
+    throw createApiRequestError(meRes.status, me, 'Failed to retrieve Instagram status');
+  }
+  const stats = statsRes.ok ? await readJson(statsRes) : null;
 
   return {
     connected: Boolean(me.instagram_connected),
-    username: me.instagram_username || undefined,
-    user_id: me.instagram_user_id || undefined,
-    profile_picture: me.profile_picture || undefined,
-    token_expires_at: stats?.ig_token_expires_at ?? undefined,
+    username: typeof me.instagram_username === 'string' ? me.instagram_username : undefined,
+    user_id: typeof me.instagram_user_id === 'string' ? me.instagram_user_id : undefined,
+    profile_picture: typeof me.profile_picture === 'string' ? me.profile_picture : undefined,
+    token_expires_at: typeof stats?.ig_token_expires_at === 'string' ? stats.ig_token_expires_at : undefined,
   };
 }
 
@@ -639,7 +701,7 @@ export async function getInstagramMedia(mediaType: 'all' | 'post' | 'reel' = 'al
   const safeLimit = Math.min(Math.max(limit, 1), 50);
   const res = await authFetch(`/auth/instagram/media?media_type=${mediaType}&limit=${safeLimit}`);
   if (res.status === 401) return { media: [], source: 'unavailable' };
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok) throw new Error(asErrorMessage(data, 'Failed to load Instagram media'));
   const rawSource = String(data?.source ?? '').toLowerCase();
   const source: InstagramMediaResponse['source'] = rawSource === 'instagram' ? 'instagram' : rawSource === 'fallback' ? 'fallback' : 'unavailable';
@@ -649,7 +711,7 @@ export async function getInstagramMedia(mediaType: 'all' | 'post' | 'reel' = 'al
 
 export async function getInstagramAuthUrl(): Promise<string> {
   const res = await authFetch('/auth/instagram/initiate');
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok || !data?.auth_url) {
     throw new Error(asErrorMessage(data, 'Failed to start Instagram connection'));
   }
@@ -660,14 +722,18 @@ export const getInstagramConnectUrl = getInstagramAuthUrl;
 
 export async function refreshInstagramToken(): Promise<{ refreshed: boolean; expires_at: string; message: string }> {
   const res = await authFetch('/auth/instagram/refresh-token', { method: 'POST' });
-  const data = await res.json();
+  const data = await readJson(res);
   if (!res.ok) throw new Error(asErrorMessage(data, 'Failed to refresh Instagram token'));
-  return data;
+  return {
+    refreshed: Boolean(data?.refreshed),
+    expires_at: typeof data?.expires_at === 'string' ? data.expires_at : '',
+    message: typeof data?.message === 'string' ? data.message : 'Token refreshed.',
+  };
 }
 
 export async function disconnectInstagram() {
   const res = await authFetch('/auth/instagram/disconnect', { method: 'POST' });
-  const data = await res.json().catch(() => null);
+  const data = await readJson(res);
   if (!res.ok) throw new Error(asErrorMessage(data, 'Failed to disconnect Instagram'));
   return data;
 }
@@ -677,33 +743,23 @@ export async function injectInstagramToken(_token: string, _igUserId: string) {
 }
 
 export async function getContacts(page: number = 1): Promise<{ contacts: any[]; total: number }> {
-  try {
-    const res = await authFetch(`/dashboard/contacts?page=${page}&limit=20`);
-    if (res.status === 401) { window.location.href = '/login'; return { contacts: [], total: 0 }; }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Failed to get contacts');
-    return {
-      contacts: Array.isArray(data?.contacts) ? data.contacts : [],
-      total: data.total ?? 0,
-    };
-  } catch {
-    return { contacts: [], total: 0 };
-  }
+  const res = await authFetch(`/dashboard/contacts?page=${page}&limit=20`);
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get contacts');
+  return {
+    contacts: Array.isArray(data?.contacts) ? data.contacts.filter((c: unknown) => c && typeof c === 'object') : [],
+    total: typeof data?.total === 'number' ? data.total : 0,
+  };
 }
 
 export async function getContactStats(): Promise<{ total: number; limit: number | null }> {
-  try {
-    const res = await authFetch('/dashboard/contact-stats');
-    if (res.status === 401) return { total: 0, limit: null };
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Failed to get contact stats');
-    return {
-      total: data.total ?? 0,
-      limit: data.limit ?? null,
-    };
-  } catch {
-    return { total: 0, limit: null };
-  }
+  const res = await authFetch('/dashboard/contact-stats');
+  const data = await readJson(res);
+  if (!res.ok) throw createApiRequestError(res.status, data, 'Failed to get contact stats');
+  return {
+    total: typeof data?.total === 'number' ? data.total : 0,
+    limit: typeof data?.limit === 'number' ? data.limit : null,
+  };
 }
 
 export async function apiRequestBlob(path: string, options: RequestInit = {}): Promise<Blob> {
@@ -715,7 +771,7 @@ export async function apiRequestBlob(path: string, options: RequestInit = {}): P
         return await fallbackRes.blob();
       }
     }
-    const data = await res.json().catch(() => null);
+    const data = await readJson(res);
     throw new Error(asErrorMessage(data, `Failed to download file (${res.status})`));
   }
   return await res.blob();

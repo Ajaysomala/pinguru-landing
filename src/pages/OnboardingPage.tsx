@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Briefcase, ArrowRight, CheckCircle, MessageCircle, BarChart3 } from 'lucide-react';
 import { updateOnboarding, getMe } from '../lib/api';
+import { useAuth } from '../App';
 import { BUSINESS_CATEGORIES } from '../lib/types';
 import '../styles/auth.css';
 
@@ -9,6 +10,7 @@ const steps = ['Profile', 'Business', 'Done'];
 
 const OnboardingPage: React.FC = () => {
   const navigate  = useNavigate();
+  const { refresh } = useAuth();
   const [step, setStep]           = useState(0);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName]   = useState('');
@@ -36,14 +38,16 @@ const OnboardingPage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
+    if (loading) return;
     if (!category) { setError('Please select a business category'); return; }
     setLoading(true); setError('');
     try {
       await updateOnboarding({ first_name: firstName.trim(), last_name: lastName.trim(), business_category: category });
+      await refresh(); // clear onboarding_complete in auth state before navigating
       setStep(2);
       setTimeout(() => navigate('/dashboard'), 1800);
-    } catch (err: any) {
-      setError(err.message || 'Setup failed. Please try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Setup failed. Please try again.');
     } finally { setLoading(false); }
   };
 
@@ -71,7 +75,7 @@ const OnboardingPage: React.FC = () => {
             <span>PinGuru</span>
           </div>
 
-          <div className="onboarding-steps" aria-label="Onboarding progress">
+          <div className="onboarding-steps" role="progressbar" aria-label="Onboarding progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}>
             {steps.map((_, i) => (
               <div key={i} className={`onboarding-step-dot ${i === step ? 'active' : i < step ? 'done' : ''}`} />
             ))}
@@ -85,22 +89,22 @@ const OnboardingPage: React.FC = () => {
               <h1 className="auth-panel-title auth-centered-title">What's your name?</h1>
               <p className="auth-panel-subtitle auth-centered-subtitle">This will appear in your PinGuru profile.</p>
 
-              {error && <div className="auth-alert error auth-alert-spaced">{error}</div>}
+              {error && <div className="auth-alert error auth-alert-spaced" role="alert">{error}</div>}
 
               <div className="auth-panel-form">
                 <div className="form-group">
-                  <label className="form-label">First Name <span className="text-danger">*</span></label>
+                  <label className="form-label" htmlFor="onb-first-name">First Name <span className="text-danger">*</span></label>
                   <input
-                    type="text" className="form-input" placeholder="e.g. Sarah"
+                    id="onb-first-name" autoComplete="given-name" type="text" className="form-input" placeholder="e.g. Sarah"
                     value={firstName} onChange={e => setFirstName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleNext()}
                     autoFocus
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Last Name</label>
+                  <label className="form-label" htmlFor="onb-last-name">Last Name</label>
                   <input
-                    type="text" className="form-input" placeholder="e.g. Johnson"
+                    id="onb-last-name" autoComplete="family-name" type="text" className="form-input" placeholder="e.g. Johnson"
                     value={lastName} onChange={e => setLastName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleNext()}
                   />
@@ -120,12 +124,13 @@ const OnboardingPage: React.FC = () => {
               <h1 className="auth-panel-title auth-centered-title">Your business type?</h1>
               <p className="auth-panel-subtitle auth-centered-subtitle">Helps us tailor automation templates for you.</p>
 
-              {error && <div className="auth-alert error auth-alert-spaced">{error}</div>}
+              {error && <div className="auth-alert error auth-alert-spaced" role="alert">{error}</div>}
 
               <div className="auth-panel-form">
                 <div className="form-group">
-                  <label className="form-label">Business Category <span className="text-danger">*</span></label>
+                  <label className="form-label" htmlFor="onb-category">Business Category <span className="text-danger">*</span></label>
                   <select
+                    id="onb-category"
                     className="form-select"
                     value={category}
                     onChange={e => setCategory(e.target.value)}

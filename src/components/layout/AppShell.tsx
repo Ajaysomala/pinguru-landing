@@ -4,24 +4,25 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
 import { useToast } from '../../context/ToastContext';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface AppShellProps {
   children: React.ReactNode;
   user?: unknown;
+  authError?: string | null;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ children }) => {
+export const AppShell: React.FC<AppShellProps> = ({ children, authError }) => {
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
-  const { toastMessage } = useToast();
+  const { toastMessage, toastVariant } = useToast();
 
   const handleOpenNewRuleModal = () => {
     navigate('/rules?create=1');
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--color-canvas)] text-[var(--color-text)] antialiased selection:bg-indigo-500/30 selection:text-indigo-200 relative font-sans transition-colors duration-200">
+    <div className="flex h-dvh w-full overflow-hidden bg-[var(--color-canvas)] text-[var(--color-text)] antialiased selection:bg-indigo-500/30 selection:text-indigo-200 relative font-sans transition-colors duration-200">
       {/* Atmospheric Ambient Orbs (GPU-accelerated background lighting layer) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
         {/* Orb 1 (Top-Left): Indigo Violet */}
@@ -44,7 +45,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <Header onOpenNewRuleModal={handleOpenNewRuleModal} />
 
         {/* Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-8 lg:px-12 py-8 lg:py-12 pb-24 md:pb-12 max-w-7xl w-full mx-auto">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-8 lg:px-12 py-8 lg:py-12 pb-24 lg:pb-12 max-w-7xl w-full mx-auto">
+          {authError && (
+            <div className="mb-4 p-3.5 bg-amber-500/10 border border-amber-500/40 rounded-2xl text-sm text-amber-800 dark:text-amber-200 flex items-center gap-2" role="status">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>Connection hiccup — some data may be stale. You are still signed in.</span>
+            </div>
+          )}
           {children}
         </main>
       </div>
@@ -53,12 +60,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       <MobileBottomNav />
 
       {/* Toast Alert Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 bg-[#121218]/95 backdrop-blur-xl border border-white/10 text-white text-xs px-4 py-3 rounded-2xl shadow-[0_12px_36px_-4px_rgba(0,0,0,0.8)] flex items-center gap-2.5 animate-in slide-in-from-bottom-2 duration-200 font-medium">
-          <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <div aria-live={toastVariant === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
+        {toastMessage && (
+          <div
+            role={toastVariant === 'error' ? 'alert' : 'status'}
+            className={`fixed bottom-20 lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-[60] backdrop-blur-xl border text-sm px-4 py-3 rounded-2xl shadow-[0_12px_36px_-4px_rgba(0,0,0,0.8)] flex items-center gap-2.5 animate-in font-medium ${
+              toastVariant === 'error'
+                ? 'bg-rose-50 dark:bg-rose-950/95 border-rose-300 dark:border-rose-500/40 text-rose-800 dark:text-rose-100'
+                : 'bg-white/95 dark:bg-[#121218]/95 border-slate-200 dark:border-white/10 text-slate-900 dark:text-white'
+            }`}
+          >
+            {toastVariant === 'error'
+              ? <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+              : <CheckCircle2 className="w-4 h-4 text-cyan-700 dark:text-cyan-400 shrink-0" />}
+            <span className="min-w-0">{toastMessage}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
