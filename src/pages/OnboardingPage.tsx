@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Briefcase, ArrowRight, CheckCircle, MessageCircle, BarChart3 } from 'lucide-react';
+import { ArrowRight, CheckCircle, Check } from 'lucide-react';
 import { updateOnboarding, getMe } from '../lib/api';
 import { useAuth } from '../App';
 import { BUSINESS_CATEGORIES } from '../lib/types';
 import '../styles/auth.css';
 
-const steps = ['Profile', 'Business', 'Done'];
+const steps = ['About you', 'Your work', 'Done'];
 
 const OnboardingPage: React.FC = () => {
   const navigate  = useNavigate();
@@ -51,109 +51,197 @@ const OnboardingPage: React.FC = () => {
     } finally { setLoading(false); }
   };
 
-  return (
-    <div className="auth-screen auth-screen-split auth-screen-onboarding">
-      <section className="auth-showcase">
-        <div className="auth-showcase-orb auth-showcase-orb-a" />
-        <div className="auth-showcase-orb auth-showcase-orb-b" />
-        <div className="auth-showcase-inner">
-          <div className="auth-showcase-brand-mark">PG</div>
-          <h2 className="auth-showcase-brand">Set up your workspace</h2>
-          <p className="auth-showcase-copy">Personalize PinGuru so your first automation starts with the right templates and reporting.</p>
+  // Setup checklist shown on the showcase side. Only the steps the user
+  // has actually finished are marked done; the rest is what's next.
+  const checklist = [
+    {
+      title: 'Verify your email',
+      note: 'Done — your account is confirmed.',
+      state: 'done',
+    },
+    {
+      title: 'Tell us about you',
+      note: 'Your name and what you do, so templates fit your work.',
+      state: step === 0 ? 'current' : 'done',
+    },
+    {
+      title: 'Connect Instagram',
+      note: 'Next, on your dashboard. Uses Instagram\'s official login — we never see your password.',
+      state: step === 2 ? 'current' : 'todo',
+    },
+    {
+      title: 'Create your first flow',
+      note: 'A flow is your automatic reply setup: pick a keyword, write the DM, done.',
+      state: 'todo',
+    },
+  ] as const;
 
-          <div className="auth-feature-stack">
-            <div className="auth-feature-item"><span><MessageCircle size={18} /></span><p>Templates tuned to your business type</p></div>
-            <div className="auth-feature-item"><span><BarChart3 size={18} /></span><p>Dashboard metrics tailored from day one</p></div>
-          </div>
+  return (
+    <div className="pgc-auth pgc-page">
+      {/* Showcase side: setup checklist */}
+      <section className="pgc-auth-showcase" aria-label="Setup checklist">
+        <div className="pgc-brand" aria-label="PinGuru">
+          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <span>PinGuru</span>
         </div>
+
+        <div className="glass pgc-showcase-panel">
+          <h2 className="pgc-showcase-title">
+            Almost ready to <span className="gradient-text">automate</span>
+          </h2>
+          <p className="pgc-showcase-copy" style={{ marginTop: 14 }}>
+            Two quick questions, then you connect Instagram and create your
+            first automatic DM. The whole setup takes a few minutes.
+          </p>
+        </div>
+
+        <ol className="pgc-checklist glass pgc-showcase-panel">
+          {checklist.map((item, i) => (
+            <li key={item.title} className={item.state === 'todo' ? '' : item.state}>
+              <span className="pgc-check-icon" aria-hidden="true">
+                {item.state === 'done' ? <Check size={15} /> : i + 1}
+              </span>
+              <span>
+                <strong>{item.title}</strong>
+                <span>{item.note}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <section className="auth-pane">
-        <div className="auth-panel auth-onboarding-panel">
-          <div className="auth-panel-brand auth-card-brand" aria-label="PinGuru">
-            <div className="auth-panel-brand-mark">PG</div>
-            <span>PinGuru</span>
-          </div>
+      {/* Compact header on mobile */}
+      <div className="pgc-auth-mobilehead glass">
+        <div className="pgc-brand" aria-label="PinGuru">
+          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <span>PinGuru</span>
+        </div>
+        <p className="pgc-showcase-copy" style={{ fontSize: '0.9375rem' }}>
+          Almost ready to <span className="gradient-text">automate</span> — two quick questions.
+        </p>
+      </div>
 
-          <div className="onboarding-steps" role="progressbar" aria-label="Onboarding progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}>
-            {steps.map((_, i) => (
-              <div key={i} className={`onboarding-step-dot ${i === step ? 'active' : i < step ? 'done' : ''}`} />
-            ))}
-          </div>
+      {/* Form side */}
+      <section className="pgc-auth-formwrap">
+        <div className="pgc-auth-card glass">
+          <ol
+            className="pgc-steps"
+            role="progressbar"
+            aria-label="Onboarding progress"
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuenow={step + 1}
+          >
+            {steps.map((label, i) => {
+              const state = i < step ? 'done' : i === step ? 'current' : '';
+              return (
+                <li key={label} className={`pgc-step ${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+                  <span className="pgc-step-dot">
+                    {state === 'done' ? <Check size={15} aria-hidden="true" /> : i + 1}
+                  </span>
+                  <span className="pgc-step-label">{label}</span>
+                </li>
+              );
+            })}
+          </ol>
 
           {step === 0 && (
-            <div className="auth-step-section">
-              <div className="auth-icon-tile">
-                <User size={22} />
-              </div>
-              <h1 className="auth-panel-title auth-centered-title">What's your name?</h1>
-              <p className="auth-panel-subtitle auth-centered-subtitle">This will appear in your PinGuru profile.</p>
+            <div>
+              <h1 className="pgc-auth-heading">What's your name?</h1>
+              <p className="pgc-auth-sub">This is how PinGuru will greet you in your dashboard.</p>
 
-              {error && <div className="auth-alert error auth-alert-spaced" role="alert">{error}</div>}
+              {error && (
+                <div className="pgc-alert pgc-alert-error" role="alert">
+                  <span>{error}</span>
+                </div>
+              )}
 
-              <div className="auth-panel-form">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="onb-first-name">First Name <span className="text-danger">*</span></label>
-                  <input
-                    id="onb-first-name" autoComplete="given-name" type="text" className="form-input" placeholder="e.g. Sarah"
-                    value={firstName} onChange={e => setFirstName(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && handleNext()}
-                    autoFocus
-                  />
+              <div className="pgc-form">
+                <div>
+                  <label className="label-text" htmlFor="onb-first-name">
+                    First name <span aria-hidden="true">*</span>
+                  </label>
+                  <div className="pgc-field">
+                    <input
+                      id="onb-first-name" autoComplete="given-name" type="text"
+                      className="input-glass" placeholder="e.g. Priya"
+                      value={firstName} onChange={e => setFirstName(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleNext()}
+                      autoFocus
+                    />
+                  </div>
                 </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="onb-last-name">Last Name</label>
-                  <input
-                    id="onb-last-name" autoComplete="family-name" type="text" className="form-input" placeholder="e.g. Johnson"
-                    value={lastName} onChange={e => setLastName(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && handleNext()}
-                  />
+                <div>
+                  <label className="label-text" htmlFor="onb-last-name">Last name (optional)</label>
+                  <div className="pgc-field">
+                    <input
+                      id="onb-last-name" autoComplete="family-name" type="text"
+                      className="input-glass" placeholder="e.g. Sharma"
+                      value={lastName} onChange={e => setLastName(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleNext()}
+                    />
+                  </div>
                 </div>
-                <button onClick={handleNext} className="auth-gradient-btn">
-                  Continue <ArrowRight size={16} />
+                <button type="button" onClick={handleNext} className="neon-btn pgc-submit">
+                  Continue <ArrowRight size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>
           )}
 
           {step === 1 && (
-            <div className="auth-step-section">
-              <div className="auth-icon-tile">
-                <Briefcase size={22} />
-              </div>
-              <h1 className="auth-panel-title auth-centered-title">Your business type?</h1>
-              <p className="auth-panel-subtitle auth-centered-subtitle">Helps us tailor automation templates for you.</p>
+            <div>
+              <h1 className="pgc-auth-heading">What kind of work do you do?</h1>
+              <p className="pgc-auth-sub">
+                This helps us suggest DM templates that fit — like price lists for
+                shops or booking links for coaches.
+              </p>
 
-              {error && <div className="auth-alert error auth-alert-spaced" role="alert">{error}</div>}
+              {error && (
+                <div className="pgc-alert pgc-alert-error" role="alert">
+                  <span>{error}</span>
+                </div>
+              )}
 
-              <div className="auth-panel-form">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="onb-category">Business Category <span className="text-danger">*</span></label>
-                  <select
-                    id="onb-category"
-                    className="form-select"
-                    value={category}
-                    onChange={e => setCategory(e.target.value)}
-                  >
-                    <option value="">Select your category...</option>
-                    {BUSINESS_CATEGORIES.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+              <div className="pgc-form">
+                <div>
+                  <label className="label-text" htmlFor="onb-category">
+                    Your category <span aria-hidden="true">*</span>
+                  </label>
+                  <div className="pgc-field">
+                    <select
+                      id="onb-category"
+                      className="input-glass"
+                      value={category}
+                      onChange={e => setCategory(e.target.value)}
+                    >
+                      <option value="">Select your category…</option>
+                      {BUSINESS_CATEGORIES.map(c => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="help-text">You can change this later in Settings.</p>
                 </div>
 
-                <div className="auth-actions-row">
-                  <button onClick={() => setStep(0)} className="auth-secondary-btn">
+                <div className="pgc-actions-row">
+                  <button type="button" onClick={() => setStep(0)} className="ghost-btn pgc-back-btn">
                     Back
                   </button>
                   <button
+                    type="button"
                     onClick={handleSubmit}
                     disabled={loading}
-                    className="auth-gradient-btn"
+                    className="neon-btn pgc-submit"
                   >
                     {loading ? (
-                      <><svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Saving...</>
-                    ) : <>Finish setup <ArrowRight size={16} /></>}
+                      <>
+                        <span className="pgc-spinner" aria-hidden="true" />
+                        <span>Saving…</span>
+                      </>
+                    ) : (
+                      <>Finish setup <ArrowRight size={18} aria-hidden="true" /></>
+                    )}
                   </button>
                 </div>
               </div>
@@ -161,18 +249,21 @@ const OnboardingPage: React.FC = () => {
           )}
 
           {step === 2 && (
-            <div className="auth-step-section auth-success-state">
-              <div className="auth-success-tile">
-                <CheckCircle size={32} />
+            <div className="pgc-center">
+              <div className="pgc-success-tile" aria-hidden="true">
+                <CheckCircle size={34} />
               </div>
-              <h1 className="auth-panel-title auth-centered-title">You're all set, {firstName}!</h1>
-              <p className="auth-panel-subtitle auth-centered-subtitle">Taking you to your dashboard...</p>
-              <div className="auth-loading-row">
-                <svg className="animate-spin h-5 w-5 text-primary" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                </svg>
-              </div>
+              <h1 className="pgc-auth-heading">You're all set, {firstName}!</h1>
+              <p className="pgc-auth-sub" style={{ marginBottom: 8 }}>
+                Taking you to your dashboard, where you can connect Instagram
+                and create your first flow…
+              </p>
+              <div
+                className="pgc-spinner"
+                role="status"
+                aria-label="Loading your dashboard"
+                style={{ margin: '14px auto 4px', borderColor: 'var(--pgc-track)', borderTopColor: 'var(--pgc-violet)' }}
+              />
             </div>
           )}
         </div>

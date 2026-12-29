@@ -66,6 +66,7 @@ export interface Rule {
   email_capture_success_message?: string;
   reply_delay_seconds?: number;
   ask_follow_before_dm?: boolean;
+  match_mode?: RuleMatchMode | string;
   is_active: boolean;
   created_at: string;
   dm_count?: number;
@@ -103,6 +104,7 @@ export interface RuleCreatePayload {
   email_capture_success_message?: string;
   reply_delay_seconds?: number;
   ask_follow_before_dm?: boolean;
+  match_mode?: RuleMatchMode;
 }
 
 export interface Contact {
@@ -143,6 +145,8 @@ export interface Plan {
   rule_limit: number | 'Unlimited';
   features: string[];
   razorpay_plan_id?: string;
+  whatsapp_handoff?: boolean;
+  multilingual_matching?: boolean;
 }
 
 export interface AnalyticsData {
@@ -173,6 +177,8 @@ export interface PlanStatus {
   is_active_paid: boolean;
   is_checkout_pending: boolean;
   payment_provider: string | null;
+  whatsapp_handoff?: boolean;
+  multilingual_matching?: boolean;
 }
 
 export type TriggerType = 'keyword' | 'story_mention' | 'comment' | 'new_dm';
@@ -197,3 +203,36 @@ export const BUSINESS_CATEGORIES = [
   'Agency / Marketing',
   'Other',
 ];
+
+// ── Multilingual matching + WhatsApp handoff (backend PR #9) ────────────────
+// These fields/endpoints may not exist on older backends; the UI
+// feature-detects via /plans flags and hides cleanly when absent.
+
+export type RuleMatchMode = 'standard' | 'multilingual' | 'hinglish';
+
+export interface PlanFeatureFlags {
+  /** true = flag present and enabled for the user's plan; false = absent/off */
+  whatsappHandoff: boolean;
+  multilingualMatching: boolean;
+  /** Per-plan flags when /plans reports them per plan (for plan cards). */
+  byPlan: Partial<Record<'free' | 'starter' | 'pro', { whatsappHandoff: boolean; multilingualMatching: boolean }>>;
+  /** Monthly prices from /plans when reported, keyed by plan id. */
+  priceInrByPlan: Partial<Record<'free' | 'starter' | 'pro', number>>;
+}
+
+export interface WhatsAppSettings {
+  enabled: boolean;
+  default_message_template: string;
+}
+
+export interface WhatsAppLead {
+  /** Contact id used by /whatsapp/contacts/{id}/... endpoints */
+  id: string;
+  name?: string;
+  ig_username?: string;
+  phone?: string;
+  /** undefined = backend did not report opt-in status */
+  opted_in?: boolean;
+  status?: string;
+  created_at?: string;
+}

@@ -651,15 +651,15 @@ table {
    ============================================================ */
 
 /* Contrast: muted text must pass 4.5:1 on its background in both themes. */
-:root { --color-muted: #94A3B8; --text-muted: #94A3B8; }
-[data-theme="light"], .light { --color-muted: #52637A; --text-muted: #52637A; }
+:root { --color-muted: #9AA3C7; --text-muted: #9AA3C7; }
+[data-theme="light"], .light { --color-muted: #565E85; --text-muted: #565E85; }
 
 /* Cookie banner: below modal (z-50) and toast, above page content;
    on mobile it sits above the bottom nav instead of covering it. */
 .pg-cookie-banner { z-index: 40 !important; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .pg-cookie-btn { min-height: 44px; }
 @media (max-width: 767px) {
-  .pg-cookie-banner { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; }
+  .pg-cookie-banner { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; }
   .pg-cookie-actions { flex-wrap: wrap; }
   .pg-cookie-btn { flex: 1 1 auto; }
 }
@@ -764,7 +764,7 @@ html { scroll-padding-top: 88px; }
 [data-theme="light"] .billing-v6-info-copy .meta,
 [data-theme="light"] .billing-v6-cycle-switch button,
 [data-theme="light"] .billing-v6-price-note,
-[data-theme="light"] .billing-v6-highlight-item { color: #52637A; }
+[data-theme="light"] .billing-v6-highlight-item { color: #565E85; }
 .wizard-switch { min-width: 52px !important; min-height: 44px !important; }
 
 @media (max-width: 560px) {
@@ -773,3 +773,34 @@ html { scroll-padding-top: 88px; }
 .settings-secondary-action { color: var(--color-text) !important; min-height: 44px; }
 .settings-primary-action { min-height: 44px; }
 .zoom-in-95, .slide-in-from-bottom-2 { animation: pgAnimateIn 0.2s ease-out both; }
+
+/* ============================================================
+   Glass-neon redesign (Agent A) — responsive helpers
+   ============================================================ */
+/* Floating pill mobile nav: safe-area aware, never flush to edge. */
+.pg-mobile-nav {
+  left: max(10px, env(safe-area-inset-left, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+}
+/* App content clears the floating nav on mobile. */
+@media (max-width: 1023px) {
+  .pg-app-scroll { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+/* Horizontal chip rows scroll instead of wrapping/overflowing. */
+.chip-row {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.chip-row::-webkit-scrollbar { display: none; }
+.chip-row > * { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .page-shell { padding: 20px 16px 32px; }
+  .section-card, .stat-card { border-radius: 20px; }
+  .empty-state { padding: 28px 16px; }
+  .neon-btn, .ghost-btn { padding-inline: 18px; }
+}
+@media (max-width: 360px) {
+  .page-title { font-size: 1.5rem; }
+  .chip { padding-inline: 12px; }
+}

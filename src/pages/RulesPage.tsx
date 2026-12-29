@@ -1,26 +1,85 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { 
-  Zap, 
-  Plus, 
-  Search, 
-  MessageSquare, 
-  AtSign, 
-  Instagram, 
-  Sparkles, 
-  Edit3, 
-  Trash2, 
+import {
+  Zap,
+  Plus,
+  Search,
+  MessageSquare,
+  AtSign,
+  Instagram,
+  Sparkles,
+  Edit3,
+  Trash2,
   AlertCircle,
   Clock,
-  TrendingUp,
-  ArrowRight
+  ArrowRight,
+  Link2,
+  IndianRupee,
+  MailPlus,
+  Languages,
 } from 'lucide-react';
 import { getRules, deleteRule, toggleRule } from '../lib/api';
 import type { Rule } from '../lib/types';
-import { Card3D } from '../components/ui/Card3D';
 import { RuleBuilderModal } from '../components/rules/RuleBuilderModal';
+import type { RuleSeed } from '../components/rules/RuleBuilderModal';
 import { useToast } from '../context/ToastContext';
 import '../styles/rules.css';
+
+const TEMPLATE_STARTERS: Array<{
+  id: string;
+  title: string;
+  desc: string;
+  icon: React.ReactNode;
+  seed: RuleSeed;
+}> = [
+  {
+    id: 'link-delivery',
+    title: 'Link delivery',
+    desc: 'Someone comments “LINK”, they get your link in DM automatically.',
+    icon: <Link2 size={18} aria-hidden="true" />,
+    seed: {
+      name: 'Link delivery',
+      trigger_type: 'comment',
+      comment_target_type: 'any',
+      any_comment_keyword: false,
+      keywords: ['link'],
+      response_template:
+        'Hi {{name}}! Here is the link you asked for: [paste your link here]\n\nAny questions, just reply here.',
+      public_comment_reply_enabled: false,
+    },
+  },
+  {
+    id: 'price-reply',
+    title: 'Price reply',
+    desc: 'Answer “price?” DMs instantly, even while you sleep.',
+    icon: <IndianRupee size={18} aria-hidden="true" />,
+    seed: {
+      name: 'Price reply',
+      trigger_type: 'keyword',
+      keywords: ['price', 'rate', 'cost'],
+      response_template:
+        'Hi {{name}}! Thanks for asking. The price is ₹[your price].\n\nWant me to share full details or book your slot?',
+    },
+  },
+  {
+    id: 'lead-capture',
+    title: 'Lead capture',
+    desc: 'Collect an email in DM before sending your freebie or offer.',
+    icon: <MailPlus size={18} aria-hidden="true" />,
+    seed: {
+      name: 'Lead capture',
+      trigger_type: 'comment',
+      comment_target_type: 'any',
+      any_comment_keyword: false,
+      keywords: ['free', 'guide'],
+      capture_email_enabled: true,
+      email_capture_prompt: "What's the best email address to send your free guide to? 📩",
+      email_capture_success_message: "Thanks! We've sent it to your email. 🎉",
+      response_template:
+        'Hi {{name}}! Your free guide is on its way. Check your email inbox in a minute.',
+    },
+  },
+];
 
 export const RulesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -32,10 +91,11 @@ export const RulesPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
   const [triggerFilter, setTriggerFilter] = useState<'all' | string>('all');
-  const [statusFilter, _setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<Rule | null>(null);
+  const [seed, setSeed] = useState<RuleSeed | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   const fetchRules = useCallback(async () => {
@@ -60,6 +120,7 @@ export const RulesPage: React.FC = () => {
     if (q !== null) setSearchQuery(q);
     if (searchParams.get('create') === '1') {
       setEditingRule(null);
+      setSeed(null);
       setIsModalOpen(true);
       setSearchParams({}, { replace: true });
     }
@@ -100,6 +161,13 @@ export const RulesPage: React.FC = () => {
 
   const handleEditClick = (rule: Rule) => {
     setEditingRule(rule);
+    setSeed(null);
+    setIsModalOpen(true);
+  };
+
+  const openCreate = (starterSeed: RuleSeed | null = null) => {
+    setEditingRule(null);
+    setSeed(starterSeed);
     setIsModalOpen(true);
   };
 
@@ -123,131 +191,176 @@ export const RulesPage: React.FC = () => {
     switch (type) {
       case 'comment':
       case 'post_comment':
-        return <AtSign className="w-4 h-4 text-purple-400" />;
+        return <AtSign size={17} aria-hidden="true" />;
       case 'story_mention':
-        return <Instagram className="w-4 h-4 text-pink-400" />;
+        return <Instagram size={17} aria-hidden="true" />;
       case 'new_dm':
-        return <Sparkles className="w-4 h-4 text-amber-400" />;
+        return <Sparkles size={17} aria-hidden="true" />;
       default:
-        return <MessageSquare className="w-4 h-4 text-indigo-400" />;
+        return <MessageSquare size={17} aria-hidden="true" />;
     }
   };
 
+  const triggerPlainLabel = (type: string) => {
+    switch (type) {
+      case 'comment': return 'Comment on a post';
+      case 'story_mention': return 'Story reply / mention';
+      case 'new_dm': return 'Any new DM';
+      default: return 'Keyword in DM';
+    }
+  };
+
+  const activeCount = rules.filter((r) => r.is_active).length;
+  const totalDms = rules.reduce(
+    (sum, r) => sum + (r.analytics?.dms_sent ?? r.dm_count ?? 0),
+    0,
+  );
+  const hasFilters = Boolean(searchQuery) || triggerFilter !== 'all' || statusFilter !== 'all';
+
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="rules-page">
+      {/* Page header */}
+      <div className="rules-header">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <div className="p-2 rounded-2xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.15)]">
-              <Zap className="w-5 h-5 text-indigo-400" />
-            </div>
-            <span>Automations Studio</span>
+          <h1 className="page-title rules-title">
+            <span className="rules-title-icon"><Zap size={20} aria-hidden="true" /></span>
+            Automations
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Trigger custom auto-responses, lead magnets, and story mention rewards on Instagram.
+          <p className="page-subtitle">
+            A flow is simple: someone comments or DMs a keyword (the word they type),
+            and PinGuru sends your reply automatically.
           </p>
         </div>
-
-        <button
-          onClick={() => {
-            setEditingRule(null);
-            setIsModalOpen(true);
-          }}
-          className="min-h-[42px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold rounded-xl shadow-[0_8px_20px_-4px_rgba(99,102,241,0.4)] hover:shadow-[0_12px_24px_-4px_rgba(124,58,237,0.5)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Create New Automation</span>
+        <button type="button" onClick={() => openCreate()} className="neon-btn rules-create-btn">
+          <Plus size={16} aria-hidden="true" />
+          <span>New automation</span>
         </button>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 backdrop-blur-md rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs dark:shadow-xl">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          {/* Search Input */}
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-slate-400 dark:text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              aria-label="Search rules by name, keyword, or response"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, keyword, or response..."
-              className="w-full bg-slate-50 dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:bg-white dark:focus:bg-[#181822] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 min-h-[40px] transition-all"
-            />
+      {/* Summary stats (real, from your rules) */}
+      {!isLoading && !error && rules.length > 0 && (
+        <div className="rules-stats">
+          <div className="stat-card rules-stat">
+            <p className="rules-stat-value">{rules.length}</p>
+            <p className="rules-stat-label">{rules.length === 1 ? 'Flow' : 'Flows'} set up</p>
           </div>
+          <div className="stat-card rules-stat">
+            <p className="rules-stat-value">{activeCount}</p>
+            <p className="rules-stat-label">Active now</p>
+          </div>
+          <div className="stat-card rules-stat">
+            <p className="rules-stat-value">{totalDms}</p>
+            <p className="rules-stat-label">DMs sent by flows</p>
+          </div>
+        </div>
+      )}
 
-          {/* Trigger Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto no-scrollbar py-0.5">
-            {[
-              { id: 'all', label: 'All Triggers' },
-              { id: 'keyword', label: 'Keyword DM' },
-              { id: 'comment', label: 'Comments' },
-              { id: 'story_mention', label: 'Story Mention' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={triggerFilter === f.id}
-                onClick={() => setTriggerFilter(f.id)}
-                className={`min-h-[44px] px-3.5 py-1.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  triggerFilter === f.id
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md'
-                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+      {/* Search + filters */}
+      <div className="glass rules-filter-bar">
+        <div className="rules-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            className="input-glass rules-search-input"
+            aria-label="Search rules by name, keyword, or response"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by name, keyword, or reply…"
+          />
+        </div>
+        <div className="rules-filter-pills" role="group" aria-label="Filter by trigger">
+          {[
+            { id: 'all', label: 'All triggers' },
+            { id: 'keyword', label: 'Keyword DM' },
+            { id: 'comment', label: 'Comments' },
+            { id: 'story_mention', label: 'Story' },
+            { id: 'new_dm', label: 'New DM' },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={triggerFilter === f.id}
+              onClick={() => setTriggerFilter(f.id)}
+              className={`chip rules-filter-chip ${triggerFilter === f.id ? 'chip-active' : ''}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div className="rules-filter-pills" role="group" aria-label="Filter by status">
+          {([
+            { id: 'all', label: 'All' },
+            { id: 'active', label: 'Active' },
+            { id: 'paused', label: 'Paused' },
+          ] as const).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={statusFilter === f.id}
+              onClick={() => setStatusFilter(f.id)}
+              className={`chip rules-filter-chip ${statusFilter === f.id ? 'chip-active' : ''}`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Content Area */}
+      {/* Content */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        <div className="rules-grid" role="status" aria-label="Loading your automations">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-64 rounded-2xl bg-slate-100 dark:bg-[#121218]/80 animate-pulse border border-slate-200 dark:border-white/10 backdrop-blur-md" />
+            <div key={i} className="skeleton rules-skeleton-card" />
           ))}
         </div>
       ) : error ? (
-        <div className="p-8 bg-white dark:bg-[#121218]/80 border border-rose-500/30 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-8 shadow-xl backdrop-blur-md">
-          <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Error Loading Rules</h2>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">{error}</p>
-          <button
-            onClick={fetchRules}
-            className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-semibold rounded-xl hover:from-indigo-500 hover:to-violet-500 transition-all cursor-pointer shadow-md"
-          >
-            Retry Loading
+        <div className="glass rules-error-card" role="alert">
+          <AlertCircle size={36} aria-hidden="true" />
+          <h2>Couldn&apos;t load your automations</h2>
+          <p>{error}</p>
+          <button type="button" onClick={fetchRules} className="neon-btn rules-retry-btn">
+            Try again
           </button>
         </div>
       ) : filteredRules.length === 0 ? (
-        <div className="py-16 text-center space-y-4 bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-8 shadow-xs dark:shadow-xl backdrop-blur-md">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(99,102,241,0.15)]">
-            <Zap className="w-7 h-7" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">No Automation Rules Found</h3>
-            <p className="text-xs text-slate-600 dark:text-zinc-400 max-w-sm mx-auto">
-              {searchQuery || triggerFilter !== 'all'
-                ? 'No rules match your active filters. Try clearing your search.'
-                : 'Get started by creating your first Instagram automation rule.'}
-            </p>
-          </div>
-          <button
-            onClick={() => {
-              setEditingRule(null);
-              setIsModalOpen(true);
-            }}
-            className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-semibold rounded-xl shadow-[0_8px_20px_-4px_rgba(99,102,241,0.4)] hover:shadow-[0_12px_24px_-4px_rgba(124,58,237,0.5)] transition-all cursor-pointer"
-          >
-            Create Rule
-          </button>
+        <div className="glass empty-state rules-empty">
+          <div className="rules-empty-icon"><Zap size={26} aria-hidden="true" /></div>
+          <h2>{hasFilters ? 'No flows match your filters' : 'No automations yet'}</h2>
+          <p>
+            {hasFilters
+              ? 'Try a different search word, or clear the filters to see every flow.'
+              : 'Start with a ready-made template below — you can change every word before saving.'}
+          </p>
+          {hasFilters ? (
+            <button
+              type="button"
+              className="ghost-btn rules-clear-btn"
+              onClick={() => { setSearchQuery(''); setTriggerFilter('all'); setStatusFilter('all'); }}
+            >
+              Clear search &amp; filters
+            </button>
+          ) : (
+            <div className="rules-starters">
+              {TEMPLATE_STARTERS.map((starter) => (
+                <button
+                  key={starter.id}
+                  type="button"
+                  className="glass glass-hover rules-starter-card"
+                  onClick={() => openCreate(starter.seed)}
+                >
+                  <span className="rules-starter-icon">{starter.icon}</span>
+                  <span className="rules-starter-title">{starter.title}</span>
+                  <span className="rules-starter-desc">{starter.desc}</span>
+                  <span className="rules-starter-cta">
+                    Use this template <ArrowRight size={14} aria-hidden="true" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
-        /* Rules 3D Grid */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        <div className="rules-grid">
           {filteredRules.map((rule) => {
             const triggers = rule.analytics?.triggers ?? (rule.dm_count || 0);
             const dmsSent = rule.analytics?.dms_sent ?? (rule.dm_count || 0);
@@ -256,197 +369,159 @@ export const RulesPage: React.FC = () => {
             const conversionRate = rule.analytics?.conversion_rate !== undefined
               ? rule.analytics.conversion_rate
               : (triggers > 0 ? Math.round(((emailsCaptured || followsUnlocked || dmsSent) / triggers) * 100) : 0);
+            const isMultilingual = rule.match_mode === 'multilingual' || rule.match_mode === 'hinglish';
 
             return (
-              <Card3D key={rule.id} intensity={4} glowColor="rgba(99, 102, 241, 0.15)">
-                <div className="h-full bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 hover:border-indigo-500/50 backdrop-blur-md rounded-2xl p-6 lg:p-7 shadow-xs dark:shadow-xl hover:shadow-[0_12px_32px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.5)] hover:-translate-y-1 flex flex-col justify-between space-y-4 transition-all duration-300">
-                  <div className="space-y-3">
-                    {/* Card Header */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-                          {getTriggerIcon(rule.trigger_type)}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-[160px]">
-                              {rule.name}
-                            </h3>
-                            {rule.is_active ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
-                                Active
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-white/10">
-                                Paused
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 capitalize font-semibold">
-                            {rule.trigger_type.replace('_', ' ')}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Toggle Switch */}
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={rule.is_active}
-                        aria-label={`${rule.is_active ? 'Pause' : 'Activate'} rule ${rule.name}`}
-                        onClick={() => handleToggle(rule.id)}
-                        disabled={actionLoadingId === rule.id}
-                        className="min-h-[44px] min-w-[52px] flex items-center justify-center cursor-pointer disabled:opacity-50"
-                        title={rule.is_active ? 'Pause Rule' : 'Activate Rule'}
-                      >
-                        <div
-                          className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-all ${
-                            rule.is_active
-                              ? 'bg-gradient-to-r from-indigo-500 to-violet-600 justify-end shadow-[0_0_10px_rgba(99,102,241,0.5)]'
-                              : 'bg-slate-300 dark:bg-zinc-800 border border-slate-300 dark:border-white/10 justify-start'
-                          }`}
-                        >
-                          <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
-                        </div>
-                      </button>
-                    </div>
-
-                    {/* Keywords List */}
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider block">
-                        Trigger Keywords:
-                      </span>
-                      <div className="flex flex-wrap gap-1">
-                        {(rule.keywords || []).map((kw) => (
-                          <span
-                            key={kw}
-                            className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-semibold"
-                          >
-                            #{kw}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Response Template Preview */}
-                    <div className="p-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-[11px] text-slate-700 dark:text-zinc-300 line-clamp-2 leading-relaxed font-mono">
-                      {rule.response_template || 'No response template specified.'}
-                    </div>
-
-                    {/* Active Mechanisms */}
-                    {(Boolean(rule.dm_buttons?.length) || Boolean(rule.capture_email_enabled) || Boolean(rule.reply_delay_seconds) || Boolean(rule.public_comment_reply_templates && rule.public_comment_reply_templates.length > 1)) && (
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {rule.dm_buttons && rule.dm_buttons.length > 0 && (
-                          <span className="px-2 py-0.5 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] font-semibold flex items-center gap-1">
-                            <span>🔘</span> {rule.dm_buttons.length} {rule.dm_buttons.length === 1 ? 'Button' : 'Buttons'}
-                          </span>
-                        )}
-                        {rule.capture_email_enabled && (
-                          <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold flex items-center gap-1">
-                            <span>📩</span> Lead Capture
-                          </span>
-                        )}
-                        {Boolean(rule.reply_delay_seconds) && (
-                          <span className="px-2 py-0.5 rounded-lg bg-violet-500/10 border border-violet-500/30 text-violet-600 dark:text-violet-400 text-[10px] font-semibold flex items-center gap-1">
-                            <Clock className="w-2.5 h-2.5" /> {rule.reply_delay_seconds}s Delay
-                          </span>
-                        )}
-                        {rule.public_comment_reply_templates && rule.public_comment_reply_templates.length > 1 && (
-                          <span className="px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[10px] font-semibold flex items-center gap-1">
-                            <span>🔄</span> {rule.public_comment_reply_templates.length} Variations
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* 4-Stage Conversion Funnel: Triggers -> DMs Sent -> Follows Unlocked -> Emails Captured -> Conversion Rate (%) */}
-                    <div className="p-3 bg-slate-50/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between text-[10px] font-bold">
-                        <span className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 uppercase tracking-wider text-[9px]">
-                          <TrendingUp className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                          <span>Conversion Funnel</span>
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold shadow-[0_0_8px_rgba(6,182,212,0.15)]">
-                          {conversionRate}% Conv.
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-1 pt-0.5">
-                        {/* Triggers */}
-                        <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
-                          <div className="text-[9px] text-slate-500 dark:text-zinc-400 font-medium truncate">Triggers</div>
-                          <div className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">{triggers}</div>
-                        </div>
-
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400 shrink-0" />
-
-                        {/* DMs Sent */}
-                        <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
-                          <div className="text-[9px] text-slate-500 dark:text-zinc-400 font-medium truncate">DMs Sent</div>
-                          <div className="text-xs font-mono font-bold text-violet-600 dark:text-violet-400 mt-0.5">{dmsSent}</div>
-                        </div>
-
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400 shrink-0" />
-
-                        {/* Follows */}
-                        <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
-                          <div className="text-[9px] text-slate-500 dark:text-zinc-400 font-medium truncate">Follows</div>
-                          <div className="text-xs font-mono font-bold text-pink-600 dark:text-pink-400 mt-0.5">{followsUnlocked}</div>
-                        </div>
-
-                        <ArrowRight className="w-2.5 h-2.5 text-slate-400 dark:text-zinc-400 shrink-0" />
-
-                        {/* Emails */}
-                        <div className="flex-1 bg-white dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl p-1.5 text-center min-w-0">
-                          <div className="text-[9px] text-slate-500 dark:text-zinc-400 font-medium truncate">Emails</div>
-                          <div className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">{emailsCaptured}</div>
-                        </div>
-                      </div>
-                    </div>
+              <article
+                key={rule.id}
+                className={`glass glass-hover rule-flow-card ${rule.is_active ? '' : 'is-paused'}`}
+              >
+                <div className="rule-flow-head">
+                  <div className="rule-flow-icon">{getTriggerIcon(rule.trigger_type)}</div>
+                  <div className="rule-flow-heading">
+                    <h3 className="rule-flow-name">{rule.name}</h3>
+                    <p className="rule-flow-trigger">{triggerPlainLabel(rule.trigger_type)}</p>
                   </div>
+                  <span className={`chip rule-status-chip ${rule.is_active ? 'is-active' : ''}`}>
+                    {rule.is_active ? 'Active' : 'Paused'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={rule.is_active}
+                    aria-label={`${rule.is_active ? 'Pause' : 'Activate'} rule ${rule.name}`}
+                    onClick={() => handleToggle(rule.id)}
+                    disabled={actionLoadingId === rule.id}
+                    className={`rule-switch ${rule.is_active ? 'on' : ''}`}
+                    title={rule.is_active ? 'Pause this flow' : 'Activate this flow'}
+                  >
+                    <span />
+                  </button>
+                </div>
 
-                  {/* Footer Metrics & Actions */}
-                  <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 text-slate-500 dark:text-zinc-400 text-[11px] font-mono">
-                      <MessageSquare className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
-                      <span>{dmsSent} DMs</span>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={`Edit rule ${rule.name}`}
-                        onClick={() => handleEditClick(rule)}
-                        className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
-                        title="Edit Rule"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete rule ${rule.name}`}
-                        onClick={() => handleDelete(rule.id, rule.name)}
-                        disabled={actionLoadingId === rule.id}
-                        className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl text-slate-500 hover:text-rose-600 dark:text-zinc-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
-                        title="Delete Rule"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                {/* Flow visual: keyword → DM */}
+                <div className="rule-flow-visual" aria-label="How this flow works">
+                  <div className="rule-flow-keywords">
+                    {(rule.keywords || []).length > 0 ? (
+                      (rule.keywords || []).slice(0, 4).map((kw) => (
+                        <span key={kw} className="chip rule-keyword-chip">“{kw}”</span>
+                      ))
+                    ) : (
+                      <span className="chip rule-keyword-chip">
+                        {rule.trigger_type === 'comment' && rule.any_comment_keyword
+                          ? 'Any comment'
+                          : triggerPlainLabel(rule.trigger_type)}
+                      </span>
+                    )}
+                    {(rule.keywords || []).length > 4 && (
+                      <span className="chip rule-keyword-chip">+{(rule.keywords || []).length - 4} more</span>
+                    )}
+                  </div>
+                  <ArrowRight size={16} className="rule-flow-arrow" aria-hidden="true" />
+                  <div className="rule-flow-dm">
+                    {rule.response_template || 'No DM message set yet.'}
                   </div>
                 </div>
-              </Card3D>
+
+                {(isMultilingual
+                  || Boolean(rule.dm_buttons?.length)
+                  || Boolean(rule.capture_email_enabled)
+                  || Boolean(rule.ask_follow_before_dm)
+                  || Boolean(rule.reply_delay_seconds)
+                  || Boolean(rule.public_comment_reply_templates && rule.public_comment_reply_templates.length > 1)) && (
+                  <div className="rule-flow-tags">
+                    {isMultilingual && (
+                      <span className="chip rule-tag">
+                        <Languages size={12} aria-hidden="true" /> Multilingual matching
+                      </span>
+                    )}
+                    {rule.dm_buttons && rule.dm_buttons.length > 0 && (
+                      <span className="chip rule-tag">
+                        {rule.dm_buttons.length} {rule.dm_buttons.length === 1 ? 'button' : 'buttons'} in DM
+                      </span>
+                    )}
+                    {rule.capture_email_enabled && (
+                      <span className="chip rule-tag">Collects email first</span>
+                    )}
+                    {rule.ask_follow_before_dm && (
+                      <span className="chip rule-tag">Asks to follow first</span>
+                    )}
+                    {Boolean(rule.reply_delay_seconds) && (
+                      <span className="chip rule-tag">
+                        <Clock size={12} aria-hidden="true" /> {rule.reply_delay_seconds}s delay
+                      </span>
+                    )}
+                    {rule.public_comment_reply_templates && rule.public_comment_reply_templates.length > 1 && (
+                      <span className="chip rule-tag">
+                        {rule.public_comment_reply_templates.length} comment replies rotating
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Results */}
+                <div className="rule-flow-stats">
+                  <div className="rule-flow-stat">
+                    <span className="rule-flow-stat-value">{triggers}</span>
+                    <span className="rule-flow-stat-label">Triggered</span>
+                  </div>
+                  <div className="rule-flow-stat">
+                    <span className="rule-flow-stat-value">{dmsSent}</span>
+                    <span className="rule-flow-stat-label">DMs sent</span>
+                  </div>
+                  <div className="rule-flow-stat">
+                    <span className="rule-flow-stat-value">{followsUnlocked}</span>
+                    <span className="rule-flow-stat-label">Follows</span>
+                  </div>
+                  <div className="rule-flow-stat">
+                    <span className="rule-flow-stat-value">{emailsCaptured}</span>
+                    <span className="rule-flow-stat-label">Emails</span>
+                  </div>
+                  <div className="rule-flow-stat">
+                    <span className="rule-flow-stat-value gradient-text">{conversionRate}%</span>
+                    <span className="rule-flow-stat-label">Conversion</span>
+                  </div>
+                </div>
+
+                <div className="rule-flow-footer">
+                  <span className="rule-flow-dms">
+                    <MessageSquare size={14} aria-hidden="true" /> {dmsSent} DMs sent
+                  </span>
+                  <div className="rule-flow-actions">
+                    <button
+                      type="button"
+                      aria-label={`Edit rule ${rule.name}`}
+                      onClick={() => handleEditClick(rule)}
+                      className="ghost-btn rule-icon-btn"
+                      title="Edit rule"
+                    >
+                      <Edit3 size={15} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete rule ${rule.name}`}
+                      onClick={() => handleDelete(rule.id, rule.name)}
+                      disabled={actionLoadingId === rule.id}
+                      className="ghost-btn rule-icon-btn is-danger"
+                      title="Delete rule"
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
-      {/* Create & Edit Modal */}
+      {/* Create & edit modal */}
       <RuleBuilderModal
         open={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
           setEditingRule(null);
+          setSeed(null);
         }}
         onCreated={(newRule) => {
           setRules((prev) => [newRule, ...prev]);
@@ -457,6 +532,7 @@ export const RulesPage: React.FC = () => {
           showToast(`Rule "${updatedRule.name}" updated successfully.`);
         }}
         initialRule={editingRule}
+        seed={seed}
       />
     </div>
   );

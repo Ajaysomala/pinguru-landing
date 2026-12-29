@@ -72,24 +72,24 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
   const planLabel = user?.plan ? `${user.plan.charAt(0).toUpperCase()}${user.plan.slice(1)} Tier` : 'Free Tier';
 
   return (
-    <header className="pg-topbar bg-[#09090B]/90 backdrop-blur-md border-b border-white/10 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <header className="pg-topbar px-4 sm:px-6 min-h-16 flex items-center justify-between gap-4">
       <div className="pg-topbar-left flex items-center gap-3">
         <button
           type="button"
           onClick={onMenuClick}
-          className="pg-topbar-icon-btn pg-topbar-menu-btn text-zinc-400 hover:text-white"
+          className="pg-topbar-icon-btn pg-topbar-menu-btn"
           aria-label="Open menu"
         >
           <Menu size={20} />
         </button>
         <BrandLogo to="/dashboard" size="sm" className="pg-topbar-brand-sm" />
         <BrandLogo to="/dashboard" size="md" className="pg-topbar-brand-md" />
-        {title && <span className="pg-topbar-page-title text-slate-900 dark:text-white font-bold text-sm tracking-tight">{title}</span>}
+        {title && <span className="pg-topbar-page-title !text-[var(--text-1)] font-bold text-sm tracking-tight">{title}</span>}
       </div>
 
       <div className="pg-topbar-search-wrap flex-1 max-w-md mx-2">
         <label className="pg-topbar-search relative block" htmlFor="pg-global-search">
-          <Search size={16} className="pg-topbar-search-icon text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search size={16} className="pg-topbar-search-icon" aria-hidden="true" />
           <input
             id="pg-global-search"
             type="search"
@@ -100,25 +100,25 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
             }}
             onFocus={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
-            placeholder="Search pages..."
+            placeholder="Search pages…"
             aria-label="Search pages"
             autoComplete="off"
-            className="w-full bg-white dark:bg-[#121218] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-400 rounded-xl pl-9 pr-4 py-2 text-xs focus:outline-none focus:border-indigo-500/60"
+            className="w-full min-w-0"
           />
         </label>
         {open && (
-          <div className="pg-topbar-search-results absolute mt-1 w-full max-w-md bg-white dark:bg-[#121218]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl p-1 z-50" role="listbox">
+          <div className="pg-topbar-search-results" role="listbox">
             {results.length === 0 ? (
-              <p className="pg-topbar-search-empty p-3 text-xs text-slate-500 dark:text-zinc-400">No matches</p>
+              <p className="pg-topbar-search-empty">No matching pages. Try “rules” or “billing”.</p>
             ) : (
               results.map(({ label, href, icon: Icon }) => (
                 <button
                   key={href}
                   type="button"
-                  className="pg-topbar-search-item w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 rounded-lg text-left cursor-pointer"
+                  className="pg-topbar-search-item"
                   onMouseDown={() => go(href)}
                 >
-                  <Icon size={16} className="text-cyan-500 dark:text-cyan-400" />
+                  <Icon size={16} className="text-violet-500 dark:text-cyan-300 shrink-0" aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               ))
@@ -131,7 +131,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
         {/* Dark / Light Theme Toggle */}
         <ThemeToggle />
 
-        <Link to="/support" className="pg-topbar-icon-btn text-zinc-400 hover:text-white" aria-label="Open support">
+        <Link to="/support" className="pg-topbar-icon-btn" aria-label="Open support">
           <CircleHelp size={19} />
         </Link>
 
@@ -140,31 +140,32 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
             aria-label="User account menu"
-            className="flex items-center gap-2 cursor-pointer focus:outline-none"
+            aria-expanded={showUserMenu}
+            className="flex items-center gap-2 cursor-pointer min-h-[44px] rounded-full px-1 border border-transparent hover:border-[var(--glass-border)] hover:bg-[var(--glass-bg)] transition-all"
           >
-            <div className="w-10 h-10 rounded-full border border-indigo-500/30 hover:border-indigo-500 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-[#121218] shrink-0">
+            <div className="w-10 h-10 rounded-full border-2 border-violet-400/50 hover:border-pink-400 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-[var(--glass-bg)] shrink-0 shadow-[0_0_16px_rgba(124,58,237,0.35)]">
               {avatarUrl ? (
                 <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-white text-xs font-bold uppercase tracking-tight">
+                <div className="w-full h-full bg-gradient-to-tr from-violet-600 via-pink-500 to-cyan-500 flex items-center justify-center text-white text-xs font-bold uppercase tracking-tight">
                   {initials}
                 </div>
               )}
             </div>
-            <ChevronDown size={14} className="text-zinc-400 hidden sm:block" />
+            <ChevronDown size={14} className="text-[var(--text-3)] hidden sm:block" aria-hidden="true" />
           </button>
 
           {showUserMenu && (
-            <div className="absolute right-0 mt-3 w-64 bg-white dark:bg-[#121218]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl p-2 z-50 space-y-1">
-              <div className="px-3.5 py-3 border-b border-slate-100 dark:border-white/5">
+            <div className="glass-strong absolute right-0 mt-3 w-64 !rounded-3xl p-2 z-50 animate-scale-in space-y-1">
+              <div className="px-3.5 py-3 border-b border-[var(--glass-border)]">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{displayName}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30">
+                  <span className="text-sm font-bold text-[var(--text-1)] truncate">{displayName}</span>
+                  <span className="chip chip-active !min-h-[26px] !px-2.5 !text-[11px]">
                     <Sparkles className="w-2.5 h-2.5" />
                     {planLabel}
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{user?.email}</div>
+                <div className="text-xs text-[var(--text-2)] truncate">{user?.email}</div>
               </div>
 
               <button
@@ -172,10 +173,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
                   setShowUserMenu(false);
                   navigate('/settings/profile');
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <User className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
-                <span>Profile Settings</span>
+                <span>Profile</span>
               </button>
 
               <button
@@ -183,10 +184,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
                   setShowUserMenu(false);
                   navigate('/connect');
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <Share2 className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
-                <span>API Connections</span>
+                <span>Connect Instagram</span>
               </button>
 
               <button
@@ -194,7 +195,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
                   setShowUserMenu(false);
                   navigate('/billing');
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                 <span>Plan Status ({planLabel})</span>
@@ -205,16 +206,16 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
                   setShowUserMenu(false);
                   navigate('/settings');
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <Settings className="w-4 h-4 text-violet-500 dark:text-violet-400" />
-                <span>Settings & Security</span>
+                <span>Settings</span>
               </button>
 
-              <div className="pt-1 border-t border-white/5">
+              <div className="pt-1 border-t border-[var(--glass-border)]">
                 <button
                   onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2.5 cursor-pointer"
+                  className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2.5 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sign Out</span>

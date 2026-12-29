@@ -1,27 +1,29 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  BarChart3, 
-  Download, 
-  TrendingUp, 
-  CheckCircle2, 
-  Zap, 
+import { useNavigate } from 'react-router-dom';
+import {
+  Download,
+  MessageSquare,
+  CheckCircle2,
+  Zap,
   AlertCircle,
-  Sparkles
+  Sparkles,
+  Plus,
 } from 'lucide-react';
 import { getAnalytics } from '../lib/api';
 import type { AnalyticsData } from '../lib/types';
-import { Card3D } from '../components/ui/Card3D';
+import { DMVolumeChart } from '../components/analytics/DMVolumeChart';
+import { AnimatedCounter } from '../components/dashboard/AnimatedCounter';
 import { useToast } from '../context/ToastContext';
 import '../styles/analytics.css';
 
 export const AnalyticsPage: React.FC = () => {
+  const navigate = useNavigate();
   const { showToast } = useToast();
 
   const [days, setDays] = useState<7 | 30>(7);
   const [metrics, setMetrics] = useState<AnalyticsData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const fetchSeq = React.useRef(0);
   const fetchAnalytics = useCallback(async () => {
@@ -46,28 +48,22 @@ export const AnalyticsPage: React.FC = () => {
 
   const totalDms = metrics.reduce((sum, d) => sum + (d.dms_sent || 0), 0);
   const totalSuccess = metrics.reduce((sum, d) => sum + (d.success_count || 0), 0);
-  const overallSuccessRate = totalDms > 0 ? `${((totalSuccess / totalDms) * 100).toFixed(1)}%` : '—';
+  const overallSuccessRate = totalDms > 0 ? (totalSuccess / totalDms) * 100 : null;
 
-  // SVG Chart Dimensions
-  const maxDms = Math.max(...metrics.map((d) => d.dms_sent || 0), 10);
-  const svgWidth = 600;
-  const svgHeight = 180;
-  const paddingX = 35;
-  const paddingY = 25;
+  // Simple, honest insights derived from the same daily data.
+  const bestDay = metrics.reduce<AnalyticsData | null>(
+    (best, d) => (best === null || (d.dms_sent || 0) > (best.dms_sent || 0) ? d : best),
+    null
+  );
+  const activeDays = metrics.filter((d) => (d.dms_sent || 0) > 0).length;
+  const avgPerDay = metrics.length > 0 ? totalDms / metrics.length : 0;
 
-  const points = metrics.map((d, idx) => {
-    const x = paddingX + (idx / Math.max(1, metrics.length - 1)) * (svgWidth - paddingX * 2);
-    const y = svgHeight - paddingY - ((d.dms_sent || 0) / maxDms) * (svgHeight - paddingY * 2);
-    return { x, y, data: d };
-  });
-
-  const pathD = points.reduce((acc, pt, idx) => {
-    return `${acc} ${idx === 0 ? 'M' : 'L'} ${pt.x},${pt.y}`;
-  }, '');
-
-  const areaD = points.length > 0 
-    ? `${pathD} L ${points[points.length - 1].x},${svgHeight - paddingY} L ${points[0].x},${svgHeight - paddingY} Z`
-    : '';
+  const formatDate = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? value
+      : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   const handleExportCSV = () => {
     if (metrics.length === 0) {
@@ -87,232 +83,206 @@ export const AnalyticsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="pgc-an pgc-page">
+      {/* Page header */}
+      <div className="pgc-an-head glass">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <div className="p-2 rounded-2xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.15)]">
-              <BarChart3 className="w-5 h-5 text-indigo-400" />
-            </div>
-            <span>Analytics & Performance</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Real-time delivery statistics and volume trends sourced directly from your Instagram event logs.
+          <h1 className="page-title">Your results</h1>
+          <p className="page-subtitle">
+            How many automatic DMs PinGuru sent for you, and how many reached
+            people's inbox.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {/* Time range selector */}
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 p-1 rounded-2xl text-xs backdrop-blur-md">
+        <div className="pgc-an-controls">
+          <div className="pgc-range" role="group" aria-label="Date range">
             <button
               type="button"
               aria-pressed={days === 7}
               onClick={() => setDays(7)}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer flex items-center justify-center ${
-                days === 7
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold shadow-md'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
             >
-              7 Days
+              Last 7 days
             </button>
             <button
               type="button"
               aria-pressed={days === 30}
               onClick={() => setDays(30)}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer flex items-center justify-center ${
-                days === 30
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold shadow-md'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
             >
-              30 Days
+              Last 30 days
             </button>
           </div>
 
-          {/* Export CSV button */}
           <button
+            type="button"
             onClick={handleExportCSV}
-            className="min-h-[38px] px-4 py-2 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white text-xs font-semibold rounded-xl transition-all shadow-xs flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer"
+            className="ghost-btn pgc-export-btn"
           >
-            <Download className="w-4 h-4 text-indigo-400" />
-            <span className="hidden sm:inline">Export CSV</span>
+            <Download size={16} aria-hidden="true" />
+            <span>Export CSV</span>
           </button>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div aria-busy="true" aria-label="Loading your results" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="pgc-an-kpis">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-32 rounded-2xl bg-slate-100 dark:bg-[#121218]/80 animate-pulse border border-slate-200 dark:border-white/10 backdrop-blur-md" />
+              <div key={i} className="skeleton pgc-skel-kpi" />
             ))}
           </div>
-          <div className="h-80 rounded-2xl bg-slate-100 dark:bg-[#121218]/80 animate-pulse border border-slate-200 dark:border-white/10 backdrop-blur-md" />
+          <div className="skeleton pgc-skel-chart" />
         </div>
       ) : error ? (
-        <div className="p-8 bg-white dark:bg-[#121218]/80 border border-rose-500/30 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-8 shadow-xl backdrop-blur-md">
-          <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Error Loading Analytics</h2>
-          <p className="text-xs text-slate-600 dark:text-zinc-400">{error}</p>
-          <button
-            onClick={fetchAnalytics}
-            className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-semibold rounded-xl hover:from-indigo-500 hover:to-violet-500 transition-all cursor-pointer shadow-md"
-          >
-            Retry Loading
+        <div className="pgc-error-card glass" role="alert">
+          <AlertCircle size={40} className="pgc-error-icon" aria-hidden="true" />
+          <h2>We could not load your results</h2>
+          <p>{error}</p>
+          <button type="button" onClick={fetchAnalytics} className="neon-btn">
+            Try again
           </button>
         </div>
       ) : (
         <>
-          {/* KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-            <Card3D intensity={3} glowColor="rgba(99, 102, 241, 0.12)">
-              <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-7 shadow-xs dark:shadow-xl hover:shadow-[0_12px_32px_rgba(0,0,0,0.1)] dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.5)] hover:-translate-y-1 transition-all duration-300 space-y-2 backdrop-blur-md">
-                <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Total DMs in Period</span>
-                <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-sans tracking-tight">
-                  {totalDms.toLocaleString()}
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border border-indigo-500/30 rounded-full px-2.5 py-0.5 font-semibold">
-                  <TrendingUp className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>Last {days} days activity</span>
-                </div>
+          {/* Metric cards, in plain language */}
+          <section className="pgc-an-kpis" aria-label={`Results for the last ${days} days`}>
+            <article className="stat-card glass glass-hover pgc-kpi">
+              <div className="pgc-kpi-head">
+                <span className="pgc-kpi-label">DMs sent</span>
+                <span className="pgc-icon-tile pgc-tile-violet" aria-hidden="true">
+                  <MessageSquare size={19} />
+                </span>
               </div>
-            </Card3D>
-
-            <Card3D intensity={3} glowColor="rgba(6, 182, 212, 0.12)">
-              <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-7 shadow-xs dark:shadow-xl hover:shadow-[0_12px_32px_rgba(0,0,0,0.1)] dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.5)] hover:-translate-y-1 transition-all duration-300 space-y-2 backdrop-blur-md">
-                <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Successful Deliveries</span>
-                <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-sans tracking-tight">
-                  {totalSuccess.toLocaleString()}
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-700 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2.5 py-0.5 font-semibold shadow-[0_0_10px_rgba(6,182,212,0.15)]">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
-                  <span>Verified by Meta Webhook</span>
-                </div>
+              <div className="pgc-kpi-value">
+                <AnimatedCounter value={totalDms} />
               </div>
-            </Card3D>
+              <p className="pgc-kpi-note">
+                Automatic DMs PinGuru sent for you in the last {days} days.
+              </p>
+            </article>
 
-            <Card3D intensity={3} glowColor="rgba(168, 85, 247, 0.12)">
-              <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 lg:p-7 shadow-xs dark:shadow-xl hover:shadow-[0_12px_32px_rgba(0,0,0,0.1)] dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.5)] hover:-translate-y-1 transition-all duration-300 space-y-2 backdrop-blur-md">
-                <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Delivery Success Rate</span>
-                <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-sans tracking-tight">
-                  {overallSuccessRate}
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] text-violet-600 dark:text-violet-400 bg-violet-500/10 border border-violet-500/30 rounded-full px-2.5 py-0.5 font-semibold">
-                  <Zap className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                  <span>Policy-compliant</span>
-                </div>
+            <article className="stat-card glass glass-hover pgc-kpi">
+              <div className="pgc-kpi-head">
+                <span className="pgc-kpi-label">Delivered</span>
+                <span className="pgc-icon-tile pgc-tile-cyan" aria-hidden="true">
+                  <CheckCircle2 size={19} />
+                </span>
               </div>
-            </Card3D>
-          </div>
-
-          {/* Interactive Volume Trend Chart */}
-          <Card3D intensity={3} glowColor="rgba(99, 102, 241, 0.12)">
-            <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-xs dark:shadow-xl space-y-6 backdrop-blur-md">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Automated DM Volume Trend</h2>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">Daily message dispatch volume over the last {days} days.</p>
-                </div>
+              <div className="pgc-kpi-value">
+                <AnimatedCounter value={totalSuccess} />
               </div>
+              <p className="pgc-kpi-note">
+                DMs that successfully reached people's Instagram inbox.
+              </p>
+            </article>
 
-              {totalDms === 0 ? (
-                <div className="py-16 text-center space-y-2">
-                  <Sparkles className="w-8 h-8 text-slate-400 dark:text-zinc-400 mx-auto" />
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">
-                    No automated DM activity recorded in the selected period.
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    Once followers trigger keywords on your Instagram account, volume metrics will appear here.
-                  </p>
-                </div>
-              ) : (
-                <div className="relative w-full overflow-hidden">
-                  <svg
-                    viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-                    className="w-full h-48 sm:h-64 overflow-visible"
-                    role="img"
-                    aria-label={`Automated DM volume over the last ${days} days: ${totalDms} DMs sent, ${totalSuccess} delivered. Daily values are in the table below the chart.`}
-                  >
-                    <title>Automated DM volume trend</title>
-                    <text x={paddingX} y={14} fontSize="11" fill="currentColor" className="text-slate-500 dark:text-zinc-400">{maxDms} DMs</text>
-                    <text x={paddingX} y={svgHeight - 4} fontSize="11" fill="currentColor" className="text-slate-500 dark:text-zinc-400">{points[0]?.data.date}</text>
-                    <text x={svgWidth - paddingX} y={svgHeight - 4} fontSize="11" textAnchor="end" fill="currentColor" className="text-slate-500 dark:text-zinc-400">{points[points.length - 1]?.data.date}</text>
-                    <defs>
-                      <linearGradient id="analyticsGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#6366F1" stopOpacity="0.35" />
-                        <stop offset="100%" stopColor="#6366F1" stopOpacity="0.0" />
-                      </linearGradient>
-                    </defs>
+            <article className="stat-card glass glass-hover pgc-kpi">
+              <div className="pgc-kpi-head">
+                <span className="pgc-kpi-label">Delivery rate</span>
+                <span className="pgc-icon-tile pgc-tile-pink" aria-hidden="true">
+                  <Zap size={19} />
+                </span>
+              </div>
+              <div className="pgc-kpi-value">
+                {overallSuccessRate !== null ? (
+                  <AnimatedCounter value={overallSuccessRate} decimals={1} suffix="%" />
+                ) : (
+                  '—'
+                )}
+              </div>
+              <p className="pgc-kpi-note">
+                {overallSuccessRate !== null
+                  ? 'Out of every 100 DMs sent, this many reached the inbox.'
+                  : 'No DMs sent yet in this period, so there is no rate to show.'}
+              </p>
+            </article>
+          </section>
 
-                    {/* Gradient area */}
-                    {areaD && <path d={areaD} fill="url(#analyticsGradient)" />}
-
-                    {/* Main stroke line */}
-                    {pathD && (
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke="#818CF8"
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    )}
-
-                    {/* Interactive points */}
-                    {points.map((pt, i) => (
-                      <g key={i}>
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={hoveredIndex === i ? 7 : 5}
-                          tabIndex={0}
-                          role="button"
-                          aria-label={`${pt.data.date}: ${pt.data.dms_sent} DMs, ${pt.data.success_count} delivered`}
-                          className="fill-indigo-500 stroke-white dark:stroke-[#09090B] stroke-2 hover:fill-cyan-400 focus:fill-cyan-400 transition-all cursor-pointer shadow-md outline-none"
-                          onMouseEnter={() => setHoveredIndex(i)}
-                          onMouseLeave={() => setHoveredIndex(null)}
-                          onFocus={() => setHoveredIndex(i)}
-                          onBlur={() => setHoveredIndex(null)}
-                          onClick={() => setHoveredIndex(i)}
-                        />
-                      </g>
-                    ))}
-                  </svg>
-
-                  {/* Tooltip display */}
-                  {hoveredIndex !== null && points[hoveredIndex] && (
-                    <div
-                      className="absolute top-2 left-1/2 -translate-x-1/2 bg-white dark:bg-[#181822]/95 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white rounded-xl px-3.5 py-2 text-xs shadow-2xl pointer-events-none font-mono backdrop-blur-md"
-                    >
-                      <span className="text-cyan-700 dark:text-cyan-400 font-bold">{points[hoveredIndex].data.date}</span>: {points[hoveredIndex].data.dms_sent} DMs ({points[hoveredIndex].data.success_count} delivered)
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </Card3D>
-              {metrics.length > 0 && (
-                <details className="text-sm">
-                  <summary className="cursor-pointer font-semibold text-slate-700 dark:text-zinc-200 min-h-[44px] flex items-center">Daily values (table)</summary>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead><tr><th className="py-2 pr-4">Date</th><th className="py-2 pr-4">DMs sent</th><th className="py-2">Delivered</th></tr></thead>
-                      <tbody>
-                        {metrics.map((d) => (
-                          <tr key={d.date} className="border-t border-slate-200 dark:border-white/10">
-                            <td className="py-2 pr-4">{d.date}</td><td className="py-2 pr-4">{d.dms_sent}</td><td className="py-2">{d.success_count}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+          {/* Chart / empty state */}
+          {totalDms === 0 ? (
+            <section className="pgc-panel glass pgc-an-empty empty-state" aria-label="No results yet">
+              <div className="pgc-an-empty-icon" aria-hidden="true">
+                <Sparkles size={28} />
+              </div>
+              <h2>No DMs sent in the last {days} days</h2>
+              <p>
+                Create your first flow to see results here. A flow is simple:
+                pick a keyword people comment — like LINK — and PinGuru sends
+                them your DM automatically.
+              </p>
+              <button type="button" onClick={() => navigate('/rules')} className="neon-btn">
+                <Plus size={17} aria-hidden="true" />
+                Create your first flow
+              </button>
+            </section>
+          ) : (
+            <section className="pgc-panel glass" aria-label="Daily DM chart">
+              <DMVolumeChart
+                isLocked={false}
+                loading={false}
+                data={metrics}
+                days={days}
+              />
+              <div className="pgc-an-insights">
+                <div className="pgc-insight">
+                  <div className="pgc-insight-label">Average a day</div>
+                  <div className="pgc-insight-value">
+                    <AnimatedCounter value={avgPerDay} decimals={1} /> DMs
                   </div>
-                </details>
-              )}
-        </>
+                  <div className="pgc-insight-note">
+                    Across the last {days} days, including quiet days.
+                  </div>
+                </div>
+                <div className="pgc-insight">
+                  <div className="pgc-insight-label">Your best day</div>
+                  <div className="pgc-insight-value">
+                    {bestDay ? `${(bestDay.dms_sent || 0).toLocaleString('en-IN')} DMs` : '—'}
+                  </div>
+                  <div className="pgc-insight-note">
+                    {bestDay
+                      ? `On ${formatDate(bestDay.date)} — what did you post that day?`
+                      : 'No activity in this period yet.'}
+                  </div>
+                </div>
+                <div className="pgc-insight">
+                  <div className="pgc-insight-label">Active days</div>
+                  <div className="pgc-insight-value">
+                    {activeDays} of {metrics.length}
+                  </div>
+                  <div className="pgc-insight-note">
+                    Days when at least one person triggered your keyword.
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
 
+          {/* Daily values table — same numbers as the chart, for everyone */}
+          {metrics.length > 0 && (
+            <details className="pgc-table-details glass">
+              <summary>Daily values (table)</summary>
+              <div className="pgc-table-wrap">
+                <table className="pgc-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">DMs sent</th>
+                      <th scope="col">Delivered</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.map((d) => (
+                      <tr key={d.date}>
+                        <td>{formatDate(d.date)}</td>
+                        <td>{d.dms_sent}</td>
+                        <td>{d.success_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+        </>
       )}
     </div>
   );

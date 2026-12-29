@@ -1,52 +1,106 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Zap, ShieldCheck, BarChart2, MessageSquare,
-  Check, ArrowRight, Instagram, ChevronDown,
-  Menu, X, Star, BookOpen, Mail, Github, Globe, Linkedin,
-  Sparkles, Clock, Target,
+  Zap, ShieldCheck, BarChart2, MessageSquare, MessageCircle,
+  Check, CheckCheck, ArrowRight, Instagram, ChevronDown,
+  Menu, X, BookOpen, Mail, Github, Globe, Linkedin,
+  Sparkles, Clock, UserPlus, Languages, RotateCcw, Send,
+  BadgeCheck, MousePointerClick, AtSign,
 } from 'lucide-react';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { EXTERNAL_LINK_PROPS, SOCIAL_LINKS, SUPPORT_EMAIL } from '../lib/links';
+import { getPlans } from '../lib/api';
 import '../styles/landing.css';
 
-// ── Navbar ─────────────────────────────────────────────────────────────────
+/* ── Scroll reveal ─────────────────────────────────────────────────────────
+   Uses the shared .reveal class (Agent A / base.css); JS only adds
+   .is-visible. Reduced motion (or no IntersectionObserver) = visible. */
+const Reveal: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+}> = ({ children, className = '', delay = 0 }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(
+    () => typeof window !== 'undefined'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => entries.forEach((e) => {
+        if (e.isIntersecting) {
+          setVisible(true);
+          obs.disconnect();
+        }
+      }),
+      { threshold: 0.08, rootMargin: '0px 0px -6% 0px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [visible]);
+
+  return (
+    <div
+      ref={ref}
+      className={`reveal ${visible ? 'is-visible' : ''} ${className}`}
+      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+    >
+      {children}
+    </div>
+  );
+};
+
+/* ── Navbar ─────────────────────────────────────────────────────────────── */
+const NAV_LINKS = [
+  { href: '#features', label: 'Features' },
+  { href: '#how-it-works', label: 'How it works' },
+  { href: '#languages', label: 'Languages' },
+  { href: '#pricing', label: 'Pricing' },
+  { href: '#faq', label: 'FAQ' },
+];
+
 const Navbar: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   return (
-    <nav className={`landing-nav ${scrolled ? 'scrolled' : ''}`}>
-      <div className="landing-nav-inner">
-        <Link to="/" className="landing-nav-logo">
-          <div className="landing-nav-logo-mark">PG</div>
+    <nav className={`landing-nav ${scrolled ? 'scrolled' : ''}`} aria-label="Main">
+      <div className="landing-nav-inner glass lp-nav-glass">
+        <Link to="/" className="landing-nav-logo" aria-label="PinGuru home">
+          <span className="landing-nav-logo-mark" aria-hidden="true">PG</span>
           <span className="landing-nav-logo-text">PinGuru</span>
         </Link>
 
-        {/* Desktop links */}
         <div className="landing-nav-links">
-          <a href="#features"     className="landing-nav-link">Features</a>
-          <a href="#how-it-works" className="landing-nav-link">How It Works</a>
-          <a href="#pricing"      className="landing-nav-link">Pricing</a>
-          <Link to="/blog"        className="landing-nav-link">Blog</Link>
-          <Link to="/support"     className="landing-nav-link">Support</Link>
+          {NAV_LINKS.map((l) => (
+            <a key={l.href} href={l.href} className="landing-nav-link">{l.label}</a>
+          ))}
+          <Link to="/blog" className="landing-nav-link">Blog</Link>
+          <Link to="/support" className="landing-nav-link">Support</Link>
         </div>
 
         <div className="landing-nav-ctas">
           <ThemeToggle />
           <Link to="/login" className="landing-nav-link">Log in</Link>
-          <Link to="/register" className="btn-primary btn-sm">
-            Get Started <ArrowRight size={14} />
+          <Link to="/register" className="neon-btn lp-btn-primary lp-btn-sm">
+            Get started free <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
 
-        {/* Mobile hamburger */}
         <button
           type="button"
           className="landing-hamburger"
@@ -55,204 +109,713 @@ const Navbar: React.FC = () => {
           aria-expanded={menuOpen}
           aria-controls="landing-mobile-menu"
         >
-          {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Mobile dropdown menu */}
-      <div id="landing-mobile-menu" className={`landing-mobile-menu ${menuOpen ? 'open' : ''}`}>
-        <a href="#features"     className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Features</a>
-        <a href="#how-it-works" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>How It Works</a>
-        <a href="#pricing"      className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Pricing</a>
-        <Link to="/blog"        className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Blog</Link>
-        <Link to="/support"     className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Support</Link>
+      <div id="landing-mobile-menu" className={`landing-mobile-menu glass lp-nav-glass ${menuOpen ? 'open' : ''}`}>
+        {NAV_LINKS.map((l) => (
+          <a key={l.href} href={l.href} className="mobile-nav-link" onClick={() => setMenuOpen(false)}>{l.label}</a>
+        ))}
+        <Link to="/blog" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Blog</Link>
+        <Link to="/support" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Support</Link>
         <div className="mobile-nav-divider" />
-        <div className="flex items-center justify-between px-3 py-2">
-          <span className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Theme</span>
+        <div className="lp-mobile-theme">
+          <span>Theme</span>
           <ThemeToggle />
         </div>
-        <Link to="/login"    className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Log in</Link>
+        <Link to="/login" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Log in</Link>
         <Link
           to="/register"
-          className="btn-primary"
-          style={{ justifyContent: 'center', marginTop: 4 }}
+          className="neon-btn lp-btn-primary lp-btn-block"
           onClick={() => setMenuOpen(false)}
         >
-          Get Started Free
+          Get started free
         </Link>
       </div>
     </nav>
   );
 };
 
-// ── Hero ────────────────────────────────────────────────────────────────────
-const Hero: React.FC = () => {
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+/* ── Live-feeling DM automation demo ────────────────────────────────────── */
+type Scenario = {
+  id: string;
+  chip: string;
+  commenter: string;
+  comment: string;
+  matched: string;
+  dm: string;
+  followUp?: string;
+};
 
-  const handlePointerMove = (event: React.MouseEvent<HTMLElement>) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - bounds.left - bounds.width / 2) / bounds.width;
-    const y = (event.clientY - bounds.top - bounds.height / 2) / bounds.height;
-    setParallax({ x: x * 18, y: y * 14 });
-  };
+const SCENARIOS: Scenario[] = [
+  {
+    id: 'link',
+    chip: 'Comment “LINK”',
+    commenter: '@priya.creates',
+    comment: 'LINK',
+    matched: 'Keyword “LINK” matched',
+    dm: 'Hi Priya! Here’s the link you asked for 👇\nyourstore.in/new-drop',
+    followUp: 'Want offers on WhatsApp too? Reply with your number.',
+  },
+  {
+    id: 'hinglish',
+    chip: '“bhai link bhejo”',
+    commenter: '@rohan.fits',
+    comment: 'bhai link bhejo please 🙏',
+    matched: 'Hinglish match — “link bhejo” understood',
+    dm: 'Bhai, ye raha link 👇\nyourstore.in/new-drop\nKoi doubt ho toh yahin reply kar dena!',
+  },
+  {
+    id: 'price',
+    chip: 'DM “price”',
+    commenter: '@sneha.styles',
+    comment: 'price?',
+    matched: 'Keyword “price” matched',
+    dm: 'Hi Sneha! It’s ₹999, with free delivery across India.\nOrder here: yourstore.in/item',
+    followUp: 'Share your email and we’ll send the full price list.',
+  },
+];
+
+const DemoSimulator: React.FC = () => {
+  const [scenarioId, setScenarioId] = useState(SCENARIOS[0].id);
+  const [step, setStep] = useState(0); // 0 comment, 1 matched, 2 typing, 3 DM, 4 follow-up
+  const [runId, setRunId] = useState(0);
+  const reduced = useRef(
+    typeof window !== 'undefined'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0];
+  const lastStep = scenario.followUp ? 4 : 3;
+
+  useEffect(() => {
+    if (reduced.current) {
+      setStep(lastStep);
+      return;
+    }
+    setStep(0);
+    const timers = [650, 1350, 2150, 3050].map((ms, i) =>
+      window.setTimeout(() => setStep(i + 1), ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scenarioId, runId]);
+
+  const status = step >= 3
+    ? `Demo: ${scenario.matched}. DM delivered automatically.`
+    : `Demo playing: a follower comments ${scenario.comment}.`;
 
   return (
-  <section className="hero" onMouseMove={handlePointerMove} onMouseLeave={() => setParallax({ x: 0, y: 0 })}>
-    {/* Animated background orbs */}
-    <div className="hero-orb hero-orb-1" />
-    <div className="hero-orb hero-orb-2" />
-    <div className="hero-orb hero-orb-3" />
-
-    <div
-      className="hero-inner"
-      style={{ transform: `translate3d(${parallax.x * 0.34}px, ${parallax.y * 0.34}px, 0)` }}
-    >
-      <div className="hero-badge">
-        <Instagram size={13} /> Built for Instagram Business
+    <div className="lp-demo">
+      <div className="lp-demo-chips" role="group" aria-label="Try a demo scenario">
+        {SCENARIOS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            aria-pressed={s.id === scenarioId}
+            className={`chip lp-chip ${s.id === scenarioId ? 'chip-active lp-chip-active' : ''}`}
+            onClick={() => setScenarioId(s.id)}
+          >
+            {s.chip}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="chip lp-chip lp-chip-replay"
+          onClick={() => setRunId((n) => n + 1)}
+          aria-label="Replay demo"
+        >
+          <RotateCcw size={14} aria-hidden="true" /> Replay
+        </button>
       </div>
 
-      <h1 className="hero-title">
-        Turn every DM into<br />
-        <span className="hero-title-accent">a revenue opportunity</span>
-      </h1>
+      <p className="lp-sr-only" role="status" aria-live="polite">{status}</p>
 
-      <p className="hero-desc">
-        PinGuru automates your Instagram DMs with smart, compliance-first rules.
-        Set up once — respond to every lead instantly, 24/7, without lifting a finger.
-      </p>
+      <div className="lp-phone glass-strong lp-glass-strong" aria-hidden="true">
+        <div className="lp-phone-notch" />
+        <div className="lp-phone-head">
+          <span className="lp-avatar lp-avatar-brand">PG</span>
+          <span className="lp-phone-head-text">
+            <strong>@yourbrand</strong>
+            <small><span className="lp-live-dot" /> Automation on</small>
+          </span>
+          <Instagram size={18} className="lp-phone-head-icon" />
+        </div>
 
-      <div className="hero-actions">
-        <Link to="/register" className="btn-primary">
-          Start for free <ArrowRight size={16} />
-        </Link>
-        <a href="#how-it-works" className="btn-ghost">
-          See how it works <ChevronDown size={15} />
-        </a>
-      </div>
-
-      <p className="hero-trust">
-        <ShieldCheck size={13} style={{ color: '#10B981' }} />
-        Meta Policy compliant &nbsp;·&nbsp; No credit card required &nbsp;·&nbsp; Live in 5 minutes
-      </p>
-
-      {/* Phone mockup */}
-      <div
-        className="hero-parallax-layer"
-        style={{ transform: `translate3d(${parallax.x * -0.9}px, ${parallax.y * -1.1}px, 0)` }}
-      >
-      <div className="hero-phone-wrap">
-        <div style={{ position: 'relative', display: 'inline-block' }}>
-          {/* Floating badges */}
-          <div className="hero-floating-badge hero-floating-badge-1">
-            <div className="dot" />
-            DM sent instantly
-          </div>
-          <div className="hero-floating-badge hero-floating-badge-2">
-            <Zap size={12} style={{ color: '#7C3AED' }} />
-            Rule triggered
-          </div>
-
-          {/* Phone */}
-          <div className="hero-phone-container">
-            <div className="hero-phone">
-              <div className="hero-phone-notch" />
-              <div className="hero-phone-screen">
-                <div className="hero-phone-header">
-                  <div className="hero-phone-avatar" />
-                  <div>
-                    <div className="hero-phone-name">@yourbrand</div>
-                    <div className="hero-phone-status">Active now</div>
-                  </div>
-                </div>
-
-                <div style={{ padding: '10px 10px 14px' }}>
-                  <div className="hero-dm-in">Hey! What's the price? 👀</div>
-                  <div className="hero-dm-typing">
-                    <span /><span /><span />
-                  </div>
-                  <div className="hero-dm-out">
-                    Hi Sarah! Thanks for asking 🙌<br />
-                    Check this link for full pricing: pinguru.me/pricing
-                  </div>
-                </div>
-              </div>
+        <div className="lp-phone-body">
+          <div className="lp-comment-row lp-anim-in" key={`${scenario.id}-${runId}`}>
+            <span className="lp-avatar">{scenario.commenter.slice(1, 3).toUpperCase()}</span>
+            <div className="lp-comment">
+              <strong>{scenario.commenter}</strong>
+              <span>{scenario.comment}</span>
             </div>
           </div>
+
+          {step >= 1 && (
+            <div className="lp-match-pill lp-anim-in">
+              <Zap size={13} /> {scenario.matched}
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="lp-typing lp-anim-in">
+              <span /><span /><span />
+            </div>
+          )}
+
+          {step >= 3 && (
+            <div className="lp-dm lp-anim-in">
+              {scenario.dm.split('\n').map((line) => (
+                <span key={line} className="lp-dm-line">{line}</span>
+              ))}
+              <span className="lp-dm-meta">Delivered instantly <CheckCheck size={13} /></span>
+            </div>
+          )}
+
+          {step >= 4 && scenario.followUp && (
+            <div className="lp-dm lp-dm-soft lp-anim-in">
+              <span className="lp-dm-line">{scenario.followUp}</span>
+              <span className="lp-dm-meta">Lead capture — saved to your contacts</span>
+            </div>
+          )}
+        </div>
+
+        <div className="lp-phone-foot">
+          <span className="lp-phone-input">Message…</span>
+          <Send size={16} />
         </div>
       </div>
+
+      <div className="lp-demo-badges" aria-hidden="true">
+        <span className="glass lp-float-badge"><span className="lp-live-dot" /> DM sent — no manual reply</span>
+        <span className="glass lp-float-badge"><UserPlus size={14} /> Follow-gate ready</span>
       </div>
     </div>
-  </section>
   );
 };
 
-// ── Stats Bar ───────────────────────────────────────────────────────────────
-const STATS = [
-  { value: '2M+',  label: 'DMs automated'   },
-  { value: '98%',  label: 'delivery rate'    },
-  { value: '< 1s', label: 'avg response'     },
-  { value: '100%', label: 'Meta compliant'   },
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+const Hero: React.FC = () => (
+  <section className="lp-hero">
+    <div className="page-shell lp-shell lp-hero-grid">
+      <div className="lp-hero-copy">
+        <p className="chip lp-chip lp-hero-badge">
+          <Instagram size={14} aria-hidden="true" /> Instagram DM automation for Indian creators &amp; brands
+        </p>
+        <h1 className="lp-hero-title">
+          They comment <span className="gradient-text lp-gradient">“LINK”.</span>
+          <br />
+          PinGuru sends the DM.
+        </h1>
+        <p className="lp-hero-desc">
+          Post your reel, ask people to comment a keyword — the word they type,
+          like <strong>LINK</strong> or <strong>price</strong> — and PinGuru instantly DMs them your
+          link, price or offer. Even when they type it the way India actually
+          types: <em>“bhai link bhejo”</em>.
+        </p>
+        <div className="lp-hero-actions">
+          <Link to="/register" className="neon-btn lp-btn-primary">
+            Start free <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          <a href="#how-it-works" className="ghost-btn lp-btn-ghost">
+            See how it works <ChevronDown size={15} aria-hidden="true" />
+          </a>
+        </div>
+        <ul className="lp-hero-trust">
+          <li><ShieldCheck size={15} aria-hidden="true" /> Built around Meta’s messaging rules</li>
+          <li><BadgeCheck size={15} aria-hidden="true" /> No credit card to start</li>
+          <li><Clock size={15} aria-hidden="true" /> Set up in minutes, no code</li>
+        </ul>
+      </div>
+      <DemoSimulator />
+    </div>
+  </section>
+);
+
+/* ── Trust strip (honest proof, no invented numbers) ────────────────────── */
+const TRUST = [
+  { icon: <MousePointerClick size={18} aria-hidden="true" />, title: 'Comment → DM, automatically', desc: 'Every matching comment gets your link in their inbox — you don’t reply one by one.' },
+  { icon: <Languages size={18} aria-hidden="true" />, title: 'Understands Hinglish', desc: '“link bhejo”, “price kya hai” — matched, not missed.' },
+  { icon: <ShieldCheck size={18} aria-hidden="true" />, title: 'Meta-rule friendly', desc: 'Replies only to people who interacted first, inside Meta’s messaging window.' },
+  { icon: <BadgeCheck size={18} aria-hidden="true" />, title: 'Free to start', desc: 'Free plan with unlimited DMs. Upgrade only when you outgrow it.' },
 ];
 
-// ── Features ────────────────────────────────────────────────────────────────
-const FEATURES = [
+const TrustStrip: React.FC = () => (
+  <section className="lp-section lp-section-tight" aria-label="Why creators use PinGuru">
+    <div className="page-shell lp-shell">
+      <div className="lp-trust-grid">
+        {TRUST.map((t, i) => (
+          <Reveal key={t.title} delay={i * 70}>
+            <article className="glass glass-hover lp-card lp-trust-card">
+              <span className="lp-icon-tile">{t.icon}</span>
+              <h2>{t.title}</h2>
+              <p>{t.desc}</p>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ── How it works ───────────────────────────────────────────────────────── */
+const STEPS = [
   {
-    icon: <Zap size={20} />,
-    color: 'indigo',
-    title: 'Event-Driven Rules',
-    desc: 'Trigger automations on keywords, story mentions, comments, or any new DM — with zero delay.',
+    n: '1',
+    title: 'Connect your Instagram',
+    desc: 'Sign up free and connect your Instagram Business or Creator account with Meta’s official login. No password sharing, no code.',
   },
   {
-    icon: <ShieldCheck size={20} />,
-    color: 'teal',
-    title: 'Compliance-First',
-    desc: "Built to Meta's platform policy. 24-hour messaging windows, rate limits, and data deletion handled automatically.",
+    n: '2',
+    title: 'Pick a keyword & write your DM',
+    desc: 'A “flow” is just your automatic reply setup: choose the word people comment (LINK, price, guide) and write the DM they should receive.',
   },
   {
-    icon: <BarChart2 size={20} />,
-    color: 'amber',
-    title: 'Actionable Analytics',
-    desc: 'Track DM volume, success rates, and rule performance over 7 or 30 days — not just raw numbers.',
-  },
-  {
-    icon: <MessageSquare size={20} />,
-    color: 'pink',
-    title: 'Smart Templates',
-    desc: 'Personalize every response with {name}, {username}, and {keyword} variables. Never send a generic DM again.',
+    n: '3',
+    title: 'Post, and DMs send themselves',
+    desc: 'Say “comment LINK” in your reel. PinGuru DMs every matching commenter instantly — and can ask them to follow you first.',
   },
 ];
 
-// ── Testimonials ────────────────────────────────────────────────────────────
-const TESTIMONIALS = [
+const HowItWorks: React.FC = () => (
+  <section className="lp-section" id="how-it-works">
+    <div className="page-shell lp-shell">
+      <Reveal className="lp-heading">
+        <p className="lp-eyebrow"><Clock size={13} aria-hidden="true" /> Simple setup</p>
+        <h2 className="lp-section-title">Live in three plain steps</h2>
+        <p className="lp-section-desc">No developer, no Zapier, no API keys to manage.</p>
+      </Reveal>
+      <div className="lp-steps">
+        {STEPS.map((s, i) => (
+          <Reveal key={s.n} delay={i * 90}>
+            <article className="glass glass-hover lp-card lp-step">
+              <span className="lp-step-num" aria-hidden="true">{s.n}</span>
+              <h3>{s.title}</h3>
+              <p>{s.desc}</p>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+    </div>
+  </section>
+);
+
+/* ── Features bento ─────────────────────────────────────────────────────── */
+const Features: React.FC = () => (
+  <section className="lp-section" id="features">
+    <div className="page-shell lp-shell">
+      <Reveal className="lp-heading">
+        <p className="lp-eyebrow"><Sparkles size={13} aria-hidden="true" /> Features</p>
+        <h2 className="lp-section-title">Everything between a comment<br className="lp-br-desktop" /> and a customer</h2>
+        <p className="lp-section-desc">
+          One tool for the full journey: catch the comment, send the DM,
+          grow the follower count, and keep the lead.
+        </p>
+      </Reveal>
+
+      <div className="lp-bento">
+        <Reveal className="lp-bento-wide">
+          <article className="glass glass-hover lp-card lp-feature lp-feature-hero">
+            <span className="lp-icon-tile"><Zap size={20} aria-hidden="true" /></span>
+            <h3>Comment-to-DM keyword triggers</h3>
+            <p>
+              Someone comments your keyword on a post or reel and PinGuru DMs
+              them automatically — your link, coupon, price list or booking page.
+              Works for DM keywords and story mentions too.
+            </p>
+            <div className="lp-feature-demo" aria-hidden="true">
+              <span className="lp-mini-comment"><AtSign size={13} /> fan comments “LINK”</span>
+              <ArrowRight size={15} />
+              <span className="lp-mini-dm"><MessageCircle size={13} /> DM delivered</span>
+            </div>
+          </article>
+        </Reveal>
+
+        <Reveal delay={80}>
+          <article className="glass glass-hover lp-card lp-feature">
+            <span className="lp-icon-tile lp-icon-pink"><UserPlus size={20} aria-hidden="true" /></span>
+            <h3>Follow before DM</h3>
+            <p>
+              The “follow-gate”: ask people to follow your account before the
+              link unlocks. Turn viral reach into followers, not just clicks.
+            </p>
+          </article>
+        </Reveal>
+
+        <Reveal delay={120}>
+          <article className="glass glass-hover lp-card lp-feature">
+            <span className="lp-icon-tile lp-icon-cyan"><Mail size={20} aria-hidden="true" /></span>
+            <h3>Lead capture inside the DM</h3>
+            <p>
+              Ask for a phone number or email right in the chat. Answers are
+              saved to your PinGuru contacts, ready to export and follow up.
+            </p>
+          </article>
+        </Reveal>
+
+        <Reveal delay={60}>
+          <article className="glass glass-hover lp-card lp-feature">
+            <span className="lp-icon-tile"><MessageSquare size={20} aria-hidden="true" /></span>
+            <h3>Personal, not robotic</h3>
+            <p>
+              Use {'{name}'} and {'{keyword}'} in your template so every DM reads
+              like you typed it — “Hi Priya, here’s your LINK”.
+            </p>
+          </article>
+        </Reveal>
+
+        <Reveal delay={100}>
+          <article className="glass glass-hover lp-card lp-feature">
+            <span className="lp-icon-tile lp-icon-pink"><BarChart2 size={20} aria-hidden="true" /></span>
+            <h3>Analytics that answer questions</h3>
+            <p>
+              See DM volume, delivery success and which keyword actually brings
+              replies — over 7 or 30 days, in plain charts.
+            </p>
+          </article>
+        </Reveal>
+
+        <Reveal delay={140}>
+          <article className="glass glass-hover lp-card lp-feature">
+            <span className="lp-icon-tile lp-icon-cyan"><ShieldCheck size={20} aria-hidden="true" /></span>
+            <h3>Compliance built in</h3>
+            <p>
+              PinGuru only replies to people who messaged, commented or
+              mentioned you first, respects Meta’s 24-hour window and rate
+              limits, and supports data deletion requests.
+            </p>
+          </article>
+        </Reveal>
+      </div>
+    </div>
+  </section>
+);
+
+/* ── Languages ──────────────────────────────────────────────────────────── */
+const LANGUAGE_EXAMPLES = [
+  { lang: 'Hinglish', text: '“bhai link bhejo”', state: 'Live', live: true },
+  { lang: 'Telugu', text: '“link pampandi” · లింక్ పంపండి', state: 'Rolling out · Pro', live: false },
+  { lang: 'Tamil', text: '“link anuppunga” · லிங்க் அனுப்புங்க', state: 'Rolling out · Pro', live: false },
+  { lang: 'Kannada', text: '“link kalisi” · ಲಿಂಕ್ ಕಳಿಸಿ', state: 'Rolling out · Pro', live: false },
+  { lang: 'Malayalam', text: '“link ayakkamo” · ലിങ്ക് അയക്കാമോ', state: 'Rolling out · Pro', live: false },
+];
+
+const LanguagesSection: React.FC = () => (
+  <section className="lp-section" id="languages">
+    <div className="page-shell lp-shell lp-split">
+      <Reveal>
+        <p className="lp-eyebrow"><Languages size={13} aria-hidden="true" /> Made for India</p>
+        <h2 className="lp-section-title lp-align-left">
+          Your audience doesn’t type<br />perfect English. <span className="gradient-text lp-gradient">PinGuru gets it.</span>
+        </h2>
+        <p className="lp-section-desc lp-align-left">
+          Most tools only match the exact keyword. PinGuru’s Hinglish matching
+          understands the way people actually comment, so fewer buyers slip
+          through. Telugu, Tamil, Kannada and Malayalam matching — in native
+          script and Roman typing — is rolling out for Pro.
+        </p>
+        <Link to="/register" className="ghost-btn lp-btn-ghost lp-split-cta">
+          Try Hinglish matching free <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </Reveal>
+      <Reveal delay={100}>
+        <ul className="glass lp-card lp-lang-list">
+          {LANGUAGE_EXAMPLES.map((l) => (
+            <li key={l.lang} className="lp-lang-row">
+              <span className="lp-lang-text">
+                <strong>{l.lang}</strong>
+                <span>{l.text}</span>
+              </span>
+              <span className={`chip lp-chip lp-lang-state ${l.live ? 'lp-state-live' : ''}`}>{l.state}</span>
+            </li>
+          ))}
+        </ul>
+      </Reveal>
+    </div>
+  </section>
+);
+
+/* ── WhatsApp handoff ───────────────────────────────────────────────────── */
+const WhatsAppSection: React.FC = () => (
+  <section className="lp-section lp-section-tight" id="whatsapp">
+    <div className="page-shell lp-shell">
+      <Reveal>
+        <article className="glass lp-card lp-whatsapp">
+          <div className="lp-whatsapp-copy">
+            <p className="lp-eyebrow">
+              <MessageCircle size={13} aria-hidden="true" /> WhatsApp handoff
+              <span className="chip lp-chip lp-state-soon">Rolling out</span>
+            </p>
+            <h2 className="lp-section-title lp-align-left">Start on Instagram.<br />Close on WhatsApp.</h2>
+            <p className="lp-section-desc lp-align-left">
+              When a follower is ready to buy, move the conversation to where
+              India actually chats. PinGuru is adding a WhatsApp handoff inside
+              your DM flow, so hot leads land in your WhatsApp with context —
+              not lost in a busy Instagram inbox.
+            </p>
+            <ul className="lp-check-list">
+              <li><Check size={15} aria-hidden="true" /> One tap from DM to WhatsApp chat</li>
+              <li><Check size={15} aria-hidden="true" /> Lead details captured before the handoff</li>
+              <li><Check size={15} aria-hidden="true" /> Works alongside your existing keyword flows</li>
+            </ul>
+          </div>
+          <div className="lp-whatsapp-visual" aria-hidden="true">
+            <div className="lp-wa-bubble lp-wa-in">Hi! I saw your reel — is this still available?</div>
+            <div className="lp-wa-arrow"><ArrowRight size={18} /></div>
+            <div className="lp-wa-bubble lp-wa-out">
+              <MessageCircle size={15} /> Continue on WhatsApp
+              <small>Lead saved · context attached</small>
+            </div>
+          </div>
+        </article>
+      </Reveal>
+    </div>
+  </section>
+);
+
+/* ── Pricing (live from backend /plans) ─────────────────────────────────── */
+type DisplayPlan = {
+  id: string;
+  name: string;
+  price: number;
+  desc: string;
+  features: string[];
+  cta: string;
+  popular: boolean;
+};
+
+/* Published plan copy, used only if /plans cannot be reached so the page
+   never shows invented or blank pricing. Prices are re-fetched live first. */
+const FALLBACK_PLANS: DisplayPlan[] = [
   {
-    text: "PinGuru completely changed how I handle DMs. I used to spend 2 hours a day manually responding — now it's fully automated and my conversion rate actually went up.",
-    name: 'Priya Sharma',
-    handle: '@priyastylist',
-    avatar: 'PS',
-    color: 'linear-gradient(135deg, #7C3AED, #DB2777)',
+    id: 'free', name: 'Free', price: 0, desc: 'Perfect for testing',
+    features: ['5 automation flows', 'Unlimited DMs', '500 contacts', 'Basic analytics', 'Email support', 'DM footer: © PinGuru'],
+    cta: 'Start free', popular: false,
   },
   {
-    text: "The keyword trigger is insane. I ran a giveaway, posted 'comment LINK for details' and PinGuru sent DMs to 300+ people in minutes. Manually? Impossible.",
-    name: 'Arjun Mehta',
-    handle: '@arjun_creator',
-    avatar: 'AM',
-    color: 'linear-gradient(135deg, #0891B2, #7C3AED)',
+    id: 'starter', name: 'Starter', price: 199, desc: 'For growing creators',
+    features: ['15 automation flows', 'Unlimited DMs', 'Unlimited contacts', 'Premium analytics', 'Ask-to-follow before DM', 'No DM footer branding', 'Priority email support'],
+    cta: 'Start Starter', popular: true,
   },
   {
-    text: "Setup took literally 4 minutes. Connected Instagram, built a rule, done. The Meta compliance stuff is baked in so I don't have to worry about getting banned.",
-    name: 'Riya Kapoor',
-    handle: '@riyabeauty',
-    avatar: 'RK',
-    color: 'linear-gradient(135deg, #DB2777, #F97316)',
+    id: 'pro', name: 'Pro', price: 499, desc: 'Scale without limits',
+    features: ['Unlimited automation flows', 'Unlimited DMs', 'Unlimited contacts', 'Premium analytics', 'Ask-to-follow before DM', 'No DM footer branding', 'Hinglish keyword matching', '24/7 priority support'],
+    cta: 'Start Pro', popular: false,
   },
 ];
 
-// ── Blog posts ──────────────────────────────────────────────────────────────
+const PLAN_META: Record<string, { desc: string; cta: string; popular: boolean }> = {
+  free: { desc: 'Perfect for testing', cta: 'Start free', popular: false },
+  starter: { desc: 'For growing creators', cta: 'Start Starter', popular: true },
+  pro: { desc: 'Scale without limits', cta: 'Start Pro', popular: false },
+};
+
+function normalizePlans(data: unknown): DisplayPlan[] | null {
+  const root = data as Record<string, unknown> | unknown[] | null;
+  const list: unknown[] | null = Array.isArray(root)
+    ? root
+    : Array.isArray((root as Record<string, unknown>)?.plans)
+      ? ((root as Record<string, unknown>).plans as unknown[])
+      : Array.isArray((root as Record<string, unknown>)?.data)
+        ? ((root as Record<string, unknown>).data as unknown[])
+        : null;
+  if (!list || list.length === 0) return null;
+
+  const plans = list.flatMap((raw): DisplayPlan[] => {
+    if (!raw || typeof raw !== 'object') return [];
+    const p = raw as Record<string, unknown>;
+    const id = String(p.name ?? p.id ?? '').toLowerCase();
+    const price = Number(p.price_inr ?? p.price ?? NaN);
+    if (!id || Number.isNaN(price)) return [];
+    const meta = PLAN_META[id] ?? { desc: '', cta: 'Get started', popular: false };
+    const features = Array.isArray(p.features)
+      ? p.features.filter((f): f is string => typeof f === 'string')
+      : [];
+    return [{
+      id,
+      name: typeof p.display_name === 'string' && p.display_name
+        ? p.display_name
+        : id.charAt(0).toUpperCase() + id.slice(1),
+      price,
+      desc: meta.desc,
+      features: features.length > 0
+        ? features
+        : (FALLBACK_PLANS.find((f) => f.id === id)?.features ?? []),
+      cta: meta.cta,
+      popular: meta.popular,
+    }];
+  });
+
+  if (plans.length === 0) return null;
+  const order = ['free', 'starter', 'pro'];
+  return plans.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+
+const Pricing: React.FC = () => {
+  const [plans, setPlans] = useState<DisplayPlan[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPlans()
+      .then((data) => {
+        if (!cancelled) setPlans(normalizePlans(data) ?? FALLBACK_PLANS);
+      })
+      .catch(() => {
+        if (!cancelled) setPlans(FALLBACK_PLANS);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  return (
+    <section className="lp-section" id="pricing">
+      <div className="page-shell lp-shell">
+        <Reveal className="lp-heading">
+          <p className="lp-eyebrow">Simple pricing</p>
+          <h2 className="lp-section-title">Start free, scale when you need to</h2>
+          <p className="lp-section-desc">
+            All prices in Indian Rupees, unlimited DMs on every plan.
+            Cancel anytime, no lock-in.
+          </p>
+        </Reveal>
+
+        {plans === null ? (
+          <div className="lp-pricing-grid" aria-busy="true" aria-label="Loading plans">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="glass lp-card lp-plan lp-plan-skeleton">
+                <div className="skeleton lp-skeleton lp-skel-title" />
+                <div className="skeleton lp-skeleton lp-skel-price" />
+                <div className="skeleton lp-skeleton" />
+                <div className="skeleton lp-skeleton" />
+                <div className="skeleton lp-skeleton lp-skel-short" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="lp-pricing-grid">
+            {plans.map((plan, i) => (
+              <Reveal key={plan.id} delay={i * 90}>
+                <article className={`glass glass-hover lp-card lp-plan ${plan.popular ? 'lp-plan-popular' : ''}`}>
+                  {plan.popular && (
+                    <span className="lp-plan-badge"><Zap size={12} aria-hidden="true" /> Most popular</span>
+                  )}
+                  <h3 className="lp-plan-name">{plan.name}</h3>
+                  <p className="lp-plan-desc">{plan.desc}</p>
+                  <p className="lp-plan-price">
+                    <span className="lp-plan-amount">₹{plan.price}</span>
+                    <span className="lp-plan-period">{plan.price === 0 ? ' forever' : '/month'}</span>
+                  </p>
+                  <ul className="lp-plan-features">
+                    {plan.features.map((f) => (
+                      <li key={f}>
+                        <span className="lp-plan-check"><Check size={11} aria-hidden="true" /></span>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    to="/register"
+                    className={plan.popular ? 'neon-btn lp-btn-primary lp-btn-block' : 'ghost-btn lp-btn-ghost lp-btn-block'}
+                  >
+                    {plan.cta} <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+        )}
+        <p className="lp-pricing-note">
+          Paid plans are billed through Razorpay in INR. See the{' '}
+          <Link to="/refund-policy">Refund Policy</Link> for the 7-day refund window.
+        </p>
+      </div>
+    </section>
+  );
+};
+
+/* ── FAQ ────────────────────────────────────────────────────────────────── */
+const FAQS = [
+  {
+    q: 'What exactly is a “keyword” and a “flow”?',
+    a: 'A keyword is the word people comment or DM you — like LINK, price or guide. A flow is your automatic reply setup: “when someone comments LINK, send them this DM”. You write it once; PinGuru sends it every time.',
+  },
+  {
+    q: 'Will this get my Instagram account banned?',
+    a: 'PinGuru is built around Meta’s platform rules: it only replies to people who interacted with you first (comment, DM or story mention), respects the 24-hour messaging window and rate limits, and never sends unsolicited bulk DMs. You stay responsible for keeping your message content honest and policy-friendly.',
+  },
+  {
+    q: 'What is the follow-gate?',
+    a: 'It’s an optional step that asks someone to follow your account before your link or offer is sent. It turns commenters from a viral reel into followers first, then delivers what you promised.',
+  },
+  {
+    q: 'Does it understand Hinglish and Indian languages?',
+    a: 'Yes — Hinglish matching understands comments like “bhai link bhejo” or “price kya hai”, not just exact English keywords. Telugu, Tamil, Kannada and Malayalam matching (native script and Roman typing) is rolling out for Pro.',
+  },
+  {
+    q: 'What do I need to get started?',
+    a: 'An Instagram Business or Creator account and a free PinGuru account. Connect Instagram with Meta’s official login, create your first flow, and post. No credit card and no code needed.',
+  },
+  {
+    q: 'Can I collect phone numbers or emails?',
+    a: 'Yes. Lead capture asks for a phone number or email inside the DM and saves the answer to your PinGuru contacts, so you can follow up outside Instagram too.',
+  },
+];
+
+const Faq: React.FC = () => {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <section className="lp-section" id="faq">
+      <div className="page-shell lp-shell lp-faq-shell">
+        <Reveal className="lp-heading">
+          <p className="lp-eyebrow"><MessageCircle size={13} aria-hidden="true" /> FAQ</p>
+          <h2 className="lp-section-title">Questions, answered plainly</h2>
+        </Reveal>
+        <div className="lp-faq-list">
+          {FAQS.map((item, i) => {
+            const isOpen = open === i;
+            return (
+              <Reveal key={item.q} delay={i * 50}>
+                <div className={`glass lp-card lp-faq-item ${isOpen ? 'open' : ''}`}>
+                  <h3>
+                    <button
+                      type="button"
+                      className="lp-faq-trigger"
+                      aria-expanded={isOpen}
+                      aria-controls={`lp-faq-panel-${i}`}
+                      id={`lp-faq-button-${i}`}
+                      onClick={() => setOpen(isOpen ? null : i)}
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown size={18} aria-hidden="true" className="lp-faq-chevron" />
+                    </button>
+                  </h3>
+                  {isOpen && (
+                    <div
+                      className="lp-faq-panel"
+                      id={`lp-faq-panel-${i}`}
+                      role="region"
+                      aria-labelledby={`lp-faq-button-${i}`}
+                    >
+                      <p>{item.a}</p>
+                    </div>
+                  )}
+                </div>
+              </Reveal>
+            );
+          })}
+        </div>
+        <p className="lp-faq-more">
+          Still unsure? <Link to="/support">Visit the Support Center</Link> or email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </p>
+      </div>
+    </section>
+  );
+};
+
+/* ── Blog preview ───────────────────────────────────────────────────────── */
 const BLOG_POSTS = [
   {
-    emoji: '📱',
-    bg: 'linear-gradient(135deg, #EDE9FE, #DDD6FE)',
+    icon: <Instagram size={30} aria-hidden="true" />,
+    tone: 'lp-thumb-violet',
     tag: 'Tutorial',
     title: 'How to set up your first Instagram DM automation in 5 minutes',
     excerpt: 'A step-by-step walkthrough for creators who want instant DM responses without any coding.',
@@ -261,92 +824,89 @@ const BLOG_POSTS = [
     slug: 'first-automation',
   },
   {
-    emoji: '📊',
-    bg: 'linear-gradient(135deg, #CFFAFE, #A5F3FC)',
+    icon: <BarChart2 size={30} aria-hidden="true" />,
+    tone: 'lp-thumb-cyan',
     tag: 'Strategy',
     title: 'The Instagram DM funnel: how top creators convert followers into customers',
-    excerpt: 'Real case studies from creators earning 6 figures using automated DM sequences.',
+    excerpt: 'How a clear comment prompt, an instant DM and one good next step turn followers into buyers.',
     date: 'Mar 28, 2025',
     readTime: '7 min read',
     slug: 'dm-funnel-strategy',
   },
   {
-    emoji: '🛡️',
-    bg: 'linear-gradient(135deg, #FEF3C7, #FDE68A)',
+    icon: <ShieldCheck size={30} aria-hidden="true" />,
+    tone: 'lp-thumb-pink',
     tag: 'Compliance',
     title: "Meta's Instagram Messaging Policy: what every creator needs to know",
-    excerpt: 'A plain-English breakdown of the rules and how PinGuru keeps you 100% compliant.',
+    excerpt: 'A plain-English breakdown of the 24-hour window rule and how PinGuru keeps your automations within Meta’s rules.',
     date: 'Mar 14, 2025',
     readTime: '5 min read',
     slug: 'meta-policy-guide',
   },
 ];
 
-// ── Pricing ─────────────────────────────────────────────────────────────────
-const PLANS = [
-  {
-    id: 'free',
-    name: 'Free',
-    price: 0,
-    period: 'forever',
-    desc: 'Perfect for testing',
-    features: ['5 automation rules', 'Unlimited DMs', '500 contacts / month', 'Basic analytics', 'Email support', 'DM footer: © PinGuru'],
-    cta: 'Start Free',
-    ctaTo: '/register',
-    popular: false,
-  },
-  {
-    id: 'starter',
-    name: 'Starter',
-    price: 199,
-    period: '/month',
-    desc: 'For growing creators',
-    features: ['15 automation rules', 'Unlimited DMs', 'Unlimited contacts', 'Premium analytics', 'Ask-to-follow before DM', 'No DM footer branding', 'Priority email support'],
-    cta: 'Start Starter',
-    ctaTo: '/register',
-    popular: true,
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    price: 499,
-    period: '/month',
-    desc: 'Scale without limits',
-    features: ['Unlimited automation rules', 'Unlimited DMs', 'Unlimited contacts', 'Premium analytics', 'Ask-to-follow before DM', 'No DM footer branding', '24/7 priority support'],
-    cta: 'Start Pro',
-    ctaTo: '/register',
-    popular: false,
-  },
-];
+const BlogPreview: React.FC = () => (
+  <section className="lp-section lp-section-tight">
+    <div className="page-shell lp-shell">
+      <Reveal>
+        <div className="lp-blog-head">
+          <div>
+            <p className="lp-eyebrow"><BookOpen size={13} aria-hidden="true" /> From the blog</p>
+            <h2 className="lp-section-title lp-align-left">Tips, guides &amp; strategies</h2>
+          </div>
+          <Link to="/blog" className="lp-text-link">
+            View all posts <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+      </Reveal>
+      <div className="lp-blog-grid">
+        {BLOG_POSTS.map((post, i) => (
+          <Reveal key={post.slug} delay={i * 80}>
+            <Link to={`/blog/${post.slug}`} className="glass glass-hover lp-card lp-blog-card">
+              <span className={`lp-blog-thumb ${post.tone}`}>{post.icon}</span>
+              <span className="lp-blog-body">
+                <span className="chip lp-chip lp-blog-tag">{post.tag}</span>
+                <span className="lp-blog-title">{post.title}</span>
+                <span className="lp-blog-excerpt">{post.excerpt}</span>
+                <span className="lp-blog-meta">
+                  <Clock size={12} aria-hidden="true" /> {post.readTime} · {post.date}
+                </span>
+              </span>
+            </Link>
+          </Reveal>
+        ))}
+      </div>
+    </div>
+  </section>
+);
 
-// ── LandingPage ─────────────────────────────────────────────────────────────
-const LandingPage: React.FC = () => {
-  const revealRefs = useRef<(HTMLElement | null)[]>([]);
+/* ── Final CTA + footer ─────────────────────────────────────────────────── */
+const FinalCta: React.FC = () => (
+  <section className="lp-section lp-section-tight">
+    <div className="page-shell lp-shell">
+      <Reveal>
+        <div className="glass-strong lp-glass-strong lp-final-cta">
+          <h2>Your next reel could<br />reply to everyone. <span className="gradient-text lp-gradient">Automatically.</span></h2>
+          <p>
+            Create your free account, connect Instagram, and let PinGuru send
+            the link while you make the next video.
+          </p>
+          <Link to="/register" className="neon-btn lp-btn-primary lp-btn-lg">
+            Get started free <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          <small>No credit card required · Cancel anytime</small>
+        </div>
+      </Reveal>
+    </div>
+  </section>
+);
+
+const Footer: React.FC = () => {
   const [newsletterEmail, setNewsletterEmail] = useState('');
-  const [newsletterState, setNewsletterState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [newsletterState, setNewsletterState] = useState<'idle' | 'success' | 'error'>('idle');
   const [newsletterMessage, setNewsletterMessage] = useState('');
 
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      revealRefs.current.forEach(el => el?.classList.add('revealed'));
-      return;
-    }
-    const obs = new IntersectionObserver(
-      entries => entries.forEach(e => {
-        if (e.isIntersecting) {
-          e.target.classList.add('revealed');
-          obs.unobserve(e.target);
-        }
-      }),
-      { threshold: 0.1 }
-    );
-    revealRefs.current.forEach(el => el && obs.observe(el));
-    return () => obs.disconnect();
-  }, []);
-
-  const reveal = (i: number) => (el: HTMLElement | null) => { revealRefs.current[i] = el; };
-
-  const handleNewsletterSubmit = async (event: React.FormEvent) => {
+  const handleNewsletterSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const email = newsletterEmail.trim();
 
@@ -365,403 +925,89 @@ const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="landing-page">
-      <Navbar />
-      <main>
-      <Hero />
-
-      {/* ── Stats bar ──────────────────────────────────────── */}
-      <div className="stats-bar" ref={reveal(0)}>
-        <div className="stats-bar-inner reveal-item" ref={reveal(0)}>
-          {STATS.map((s, i) => (
-            <React.Fragment key={s.label}>
-              <div className="stat-ticker">
-                <span className="stat-ticker-value">{s.value}</span>
-                <span className="stat-ticker-label">{s.label}</span>
-              </div>
-              {i < STATS.length - 1 && <div className="stat-ticker-divider" />}
-            </React.Fragment>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Features ───────────────────────────────────────── */}
-      <section className="features" id="features">
-        <div className="features-inner">
-          <div className="section-heading reveal-item" ref={reveal(1)}>
-            <p className="section-eyebrow"><Sparkles size={12} /> Why PinGuru</p>
-            <h2 className="section-title">Everything you need to automate DMs</h2>
-            <p className="section-desc">
-              No code. No integrations. Just connect Instagram and your rules go live instantly.
-            </p>
-          </div>
-          <div className="features-grid">
-            {FEATURES.map((f, i) => (
-              <div
-                key={f.title}
-                className="feature-card reveal-item"
-                ref={reveal(2 + i)}
-                style={{ transitionDelay: `${i * 80}ms` }}
-              >
-                <div className={`feature-icon ${f.color}`}>{f.icon}</div>
-                <h3 className="feature-title">{f.title}</h3>
-                <p className="feature-desc">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── How It Works ───────────────────────────────────── */}
-      <section className="how-it-works" id="how-it-works">
-        <div className="how-inner">
-          <div className="section-heading reveal-item" ref={reveal(6)}>
-            <p className="section-eyebrow"><Clock size={12} /> Simple setup</p>
-            <h2 className="section-title">Live in under 5 minutes</h2>
-            <p className="section-desc">No developer needed. No Zapier. No API keys to manage.</p>
-          </div>
-          <div className="how-steps">
-            {[
-              { n: '01', title: 'Create your account',   desc: 'Sign up free — no credit card required.' },
-              { n: '02', title: 'Connect Instagram',      desc: 'Authorize PinGuru with one click via Meta OAuth.' },
-              { n: '03', title: 'Build automation rules', desc: 'Choose triggers, set keywords, write your reply template.' },
-              { n: '04', title: 'Watch DMs get answered', desc: 'Every matching DM gets a personalized, instant reply.' },
-            ].map((step, i) => (
-              <div
-                key={step.n}
-                className="how-step reveal-item"
-                ref={reveal(7 + i)}
-                style={{ transitionDelay: `${i * 70}ms` }}
-              >
-                <div className="how-step-number">{step.n}</div>
-                <h3 className="how-step-title">{step.title}</h3>
-                <p className="how-step-desc">{step.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Automation Demo Section ─────────────────────────── */}
-      <section className="demo-section">
-        <div className="demo-inner">
-          <div className="demo-text reveal-item" ref={reveal(11)}>
-            <p className="section-eyebrow"><Target size={12} /> See it in action</p>
-            <h2 className="section-title" style={{ textAlign: 'left' }}>
-              One rule. Hundreds of<br />personalized replies.
-            </h2>
-            <p className="section-desc" style={{ textAlign: 'left' }}>
-              Set a keyword trigger, write your template with {'{name}'} and {'{keyword}'} variables,
-              and PinGuru handles the rest — every time, instantly.
-            </p>
-            <div className="demo-bullets">
-              {[
-                { text: <><strong>Comment trigger</strong> — someone comments "LINK" → they get a DM automatically</> },
-                { text: <><strong>Keyword DM</strong> — someone DMs "price" → instant reply with your pricing</> },
-                { text: <><strong>Story mention</strong> — fan mentions your story → automated thank-you DM</> },
-              ].map((b, i) => (
-                <div key={i} className="demo-bullet">
-                  <div className="demo-bullet-icon"><Check size={12} /></div>
-                  <p className="demo-bullet-text">{b.text}</p>
-                </div>
-              ))}
-            </div>
-            <div style={{ marginTop: 32 }}>
-              <Link to="/register" className="btn-primary">
-                Try it free <ArrowRight size={16} />
-              </Link>
-            </div>
-          </div>
-
-          {/* Phone preview */}
-          <div className="demo-phone-wrap reveal-item" ref={reveal(12)}>
-            <div className="demo-phone">
-              <div className="demo-phone-notch" />
-              <div className="demo-phone-screen">
-                <div className="demo-phone-topbar">
-                  <div className="demo-phone-avatar" />
-                  <div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1c1e21' }}>@yourbrand</div>
-                    <div style={{ fontSize: '0.65rem', color: '#10B981', fontWeight: 600 }}>● Automated</div>
-                  </div>
-                </div>
-                <div className="demo-phone-chat">
-                  <div className="dm-bubble-in">
-                    Hey! I saw your post — what's the price? 💰
-                    <div className="dm-time-in">2:41 PM</div>
-                  </div>
-                  <div className="dm-bubble-out">
-                    <div className="dm-name">Hey Rahul! 👋</div>
-                    Thanks for reaching out! Our pricing starts at ₹199/mo for the Starter plan.
-                    <br /><br />
-                    🔗 Full details: pinguru.me/pricing
-                    <div className="dm-time">2:41 PM ✓✓</div>
-                  </div>
-                  <div className="dm-bubble-in" style={{ marginTop: 4 }}>
-                    Wow that was fast!! 😮
-                    <div className="dm-time-in">2:42 PM</div>
-                  </div>
-                  <div style={{
-                    background: 'rgba(124,58,237,0.08)',
-                    borderRadius: 8,
-                    padding: '6px 10px',
-                    fontSize: '0.65rem',
-                    color: '#7C3AED',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    marginTop: 4,
-                  }}>
-                    <Zap size={10} /> Rule: "price" keyword triggered
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Testimonials ────────────────────────────────────── */}
-      <section className="testimonials">
-        <div className="testimonials-inner">
-          <div className="section-heading reveal-item" ref={reveal(13)}>
-            <p className="section-eyebrow"><Star size={12} /> Loved by creators</p>
-            <h2 className="section-title">Real results from real users</h2>
-          </div>
-          <div className="testimonials-grid">
-            {TESTIMONIALS.map((t, i) => (
-              <div
-                key={t.handle}
-                className="testimonial-card reveal-item"
-                ref={reveal(14 + i)}
-                style={{ transitionDelay: `${i * 90}ms` }}
-              >
-                <div className="testimonial-stars">
-                  {[...Array(5)].map((_, j) => <Star key={j} size={14} fill="currentColor" />)}
-                </div>
-                <p className="testimonial-text">"{t.text}"</p>
-                <div className="testimonial-author">
-                  <div className="testimonial-avatar" style={{ background: t.color }}>
-                    {t.avatar}
-                  </div>
-                  <div>
-                    <div className="testimonial-name">{t.name}</div>
-                    <div className="testimonial-handle">{t.handle}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Blog Preview ────────────────────────────────────── */}
-      <section className="blog-preview">
-        <div className="blog-preview-inner">
-          <div className="blog-preview-header">
-            <div>
-              <p className="section-eyebrow"><BookOpen size={12} /> From the blog</p>
-              <h2 className="section-title" style={{ marginBottom: 0 }}>
-                Tips, guides & strategies
-              </h2>
-            </div>
-            <Link
-              to="/blog"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                color: 'var(--color-primary)',
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              View all posts <ArrowRight size={14} />
-            </Link>
-          </div>
-          <div className="blog-grid">
-            {BLOG_POSTS.map((post, i) => (
-              <Link
-                key={post.slug}
-                to={`/blog/${post.slug}`}
-                className="blog-card reveal-item"
-                ref={reveal(17 + i)}
-                style={{ transitionDelay: `${i * 95}ms` }}
-              >
-                <div className="blog-card-thumb" style={{ background: post.bg }}>
-                  {post.emoji}
-                </div>
-                <div className="blog-card-body">
-                  <span className="blog-card-tag">{post.tag}</span>
-                  <h3 className="blog-card-title">{post.title}</h3>
-                  <p className="blog-card-excerpt">{post.excerpt}</p>
-                  <div className="blog-card-meta">
-                    <Clock size={11} /> {post.readTime}
-                    <span style={{ margin: '0 4px', color: 'var(--color-border)' }}>·</span>
-                    {post.date}
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Pricing ─────────────────────────────────────────── */}
-      <section className="pricing" id="pricing">
-        <div className="pricing-inner">
-          <div className="section-heading reveal-item" ref={reveal(20)}>
-            <p className="section-eyebrow">Simple pricing</p>
-            <h2 className="section-title">Start free, scale when you need to</h2>
-            <p className="section-desc">All prices in Indian Rupees. Cancel anytime, no lock-in.</p>
-          </div>
-          <div className="pricing-grid">
-            {PLANS.map((plan, i) => (
-              <div
-                key={plan.id}
-                className={`landing-plan-card reveal-item ${plan.popular ? 'popular' : ''}`}
-                ref={reveal(21 + i)}
-                style={{ transitionDelay: `${i * 90}ms` }}
-              >
-                {plan.popular && <div className="landing-plan-badge">⚡ Most Popular</div>}
-                <div className="landing-plan-name">{plan.name}</div>
-                <div className="landing-plan-desc">{plan.desc}</div>
-                <div className="landing-plan-price">
-                  {plan.price === 0 ? (
-                    <>
-                      <span className="landing-plan-amount">₹0</span>
-                      <span className="landing-plan-period">&nbsp;forever</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="landing-plan-currency">₹</span>
-                      <span className="landing-plan-amount">{plan.price}</span>
-                      <span className="landing-plan-period">/mo</span>
-                    </>
-                  )}
-                </div>
-                <ul className="landing-plan-features">
-                  {plan.features.map(f => (
-                    <li key={f} className="landing-plan-feature">
-                      <span className="plan-check"><Check size={10} /></span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  to={plan.ctaTo}
-                  className={`landing-plan-cta ${plan.popular ? 'cta-white' : 'cta-primary'}`}
-                >
-                  {plan.cta} <ArrowRight size={14} />
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── CTA Banner ──────────────────────────────────────── */}
-      <section className="cta-banner reveal-item" ref={reveal(24)}>
-        <div className="cta-banner-inner">
-          <h2 className="cta-title">Ready to automate your DMs?</h2>
-          <p className="cta-desc">
-            Join thousands of creators and businesses already using PinGuru to convert every DM into an opportunity.
-          </p>
-          <Link
-            to="/register"
-            className="btn-primary"
-            style={{ background: 'white', color: 'var(--color-primary)', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}
-          >
-            Get started free <ArrowRight size={16} />
-          </Link>
-        </div>
-      </section>
-
-      {/* ── Footer ──────────────────────────────────────────── */}
-      </main>
-      <footer className="landing-footer">
-        <div className="footer-inner">
+    <footer className="landing-footer">
+      <div className="page-shell lp-shell">
+        <div className="glass lp-card lp-footer-card">
           <div className="footer-top">
-            {/* Brand column */}
             <div className="footer-brand">
-              <Link to="/" className="footer-logo">
-                <div className="footer-logo-mark">PG</div>
+              <Link to="/" className="footer-logo" aria-label="PinGuru home">
+                <span className="footer-logo-mark" aria-hidden="true">PG</span>
                 <span className="footer-logo-text">PinGuru</span>
               </Link>
               <p className="footer-tagline">
-                Automate your Instagram DMs with smart, compliance-first rules. Built for creators and businesses.
+                Instagram DM automation for Indian creators and brands —
+                comment a keyword, get the DM, in the language your audience speaks.
               </p>
               <div className="footer-social">
                 <a href={SOCIAL_LINKS.github} {...EXTERNAL_LINK_PROPS} className="footer-social-link" aria-label="GitHub (opens in a new tab)">
-                  <Github size={15} aria-hidden="true" />
+                  <Github size={16} aria-hidden="true" />
                 </a>
                 <a href={SOCIAL_LINKS.linkedin} {...EXTERNAL_LINK_PROPS} className="footer-social-link" aria-label="LinkedIn (opens in a new tab)">
-                  <Linkedin size={15} aria-hidden="true" />
+                  <Linkedin size={16} aria-hidden="true" />
                 </a>
                 <a href={SOCIAL_LINKS.portfolio} {...EXTERNAL_LINK_PROPS} className="footer-social-link" aria-label="Portfolio (opens in a new tab)">
-                  <Globe size={15} aria-hidden="true" />
+                  <Globe size={16} aria-hidden="true" />
                 </a>
                 <a href={`mailto:${SUPPORT_EMAIL}`} className="footer-social-link" aria-label="Email support">
-                  <Mail size={15} />
+                  <Mail size={16} aria-hidden="true" />
                 </a>
               </div>
             </div>
 
-            {/* Product */}
-            <div>
-              <div className="footer-col-title">Product</div>
+            <nav aria-label="Product">
+              <h2 className="footer-col-title">Product</h2>
               <div className="footer-col-links">
-                <a href="#features"     className="footer-col-link">Features</a>
-                <a href="#pricing"      className="footer-col-link">Pricing</a>
-                <a href="#how-it-works" className="footer-col-link">How It Works</a>
-                <Link to="/register"    className="footer-col-link">Get Started</Link>
-                <Link to="/login"       className="footer-col-link">Sign In</Link>
+                <a href="#features" className="footer-col-link">Features</a>
+                <a href="#how-it-works" className="footer-col-link">How it works</a>
+                <a href="#languages" className="footer-col-link">Languages</a>
+                <a href="#pricing" className="footer-col-link">Pricing</a>
+                <a href="#faq" className="footer-col-link">FAQ</a>
+                <Link to="/register" className="footer-col-link">Get started</Link>
+                <Link to="/login" className="footer-col-link">Sign in</Link>
               </div>
-            </div>
+            </nav>
 
-            {/* Company */}
-            <div>
-              <div className="footer-col-title">Company</div>
+            <nav aria-label="Company">
+              <h2 className="footer-col-title">Company</h2>
               <div className="footer-col-links">
-                <Link to="/blog"    className="footer-col-link">Blog</Link>
+                <Link to="/blog" className="footer-col-link">Blog</Link>
                 <Link to="/support" className="footer-col-link">Support Center</Link>
-                <a href="mailto:hello@pinguru.me" className="footer-col-link">Contact Us</a>
+                <Link to="/contact" className="footer-col-link">Contact</Link>
+                <a href="mailto:hello@pinguru.me" className="footer-col-link">hello@pinguru.me</a>
                 <a href="mailto:partners@pinguru.me" className="footer-col-link">Partnerships</a>
               </div>
-            </div>
+            </nav>
 
-            {/* Legal */}
             <div>
-              <div className="footer-col-title">Legal</div>
-              <div className="footer-col-links">
-                <Link to="/privacy" className="footer-col-link">Privacy Policy</Link>
-                <Link to="/terms"   className="footer-col-link">Terms of Service</Link>
-                <Link to="/cookies" className="footer-col-link">Cookie Policy</Link>
-                <Link to="/refund-policy" className="footer-col-link">Refund Policy</Link>
-                <Link to="/data-deletion" className="footer-col-link">Data Deletion</Link>
-                <Link to="/contact" className="footer-col-link">Contact</Link>
-              </div>
+              <nav aria-label="Legal">
+                <h2 className="footer-col-title">Legal</h2>
+                <div className="footer-col-links">
+                  <Link to="/privacy" className="footer-col-link">Privacy Policy</Link>
+                  <Link to="/terms" className="footer-col-link">Terms of Service</Link>
+                  <Link to="/cookies" className="footer-col-link">Cookie Policy</Link>
+                  <Link to="/refund-policy" className="footer-col-link">Refund Policy</Link>
+                  <Link to="/data-deletion" className="footer-col-link">Data Deletion</Link>
+                </div>
+              </nav>
 
-              {/* Newsletter */}
-              <form className="footer-newsletter" style={{ marginTop: 28 }} onSubmit={handleNewsletterSubmit} noValidate>
-                <div className="footer-newsletter-title">Stay in the loop</div>
-                <div className="footer-newsletter-desc">Tips, product updates, and more.</div>
+              <form className="footer-newsletter" onSubmit={handleNewsletterSubmit} noValidate>
+                <h2 className="footer-newsletter-title">Stay in the loop</h2>
+                <p className="footer-newsletter-desc">
+                  Product updates by email. Submitting opens your email app —
+                  nothing is sent until you press send.
+                </p>
                 <div className="footer-newsletter-form">
                   <input
                     type="email"
-                    className="footer-newsletter-input"
+                    className="input-glass lp-input footer-newsletter-input"
                     value={newsletterEmail}
                     onChange={(event) => setNewsletterEmail(event.target.value)}
-                    aria-label="Email address for product updates" placeholder="you@email.com"
                     aria-label="Email address for product updates"
+                    placeholder="you@email.com"
                     autoComplete="email"
-                    disabled={newsletterState === 'loading'}
                   />
-                  <button type="submit" className="footer-newsletter-btn" disabled={newsletterState === 'loading'} aria-label="Subscribe to updates">
-                    {newsletterState === 'loading' ? '…' : '→'}
+                  <button type="submit" className="neon-btn lp-btn-primary footer-newsletter-btn" aria-label="Subscribe to updates">
+                    <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 </div>
                 {newsletterMessage && (
@@ -773,21 +1019,41 @@ const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Bottom bar */}
           <div className="footer-bottom">
             <p className="footer-copyright">
-              © {new Date().getFullYear()} PinGuru. All rights reserved. Made with ❤️ in India.
+              © {new Date().getFullYear()} PinGuru. All rights reserved. Made in India.
             </p>
             <div className="footer-bottom-links">
               <Link to="/privacy" className="footer-bottom-link">Privacy</Link>
-              <Link to="/terms"   className="footer-bottom-link">Terms</Link>
+              <Link to="/terms" className="footer-bottom-link">Terms</Link>
+              <Link to="/support" className="footer-bottom-link">Support</Link>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="footer-bottom-link">{SUPPORT_EMAIL}</a>
             </div>
           </div>
         </div>
-      </footer>
-    </div>
+      </div>
+    </footer>
   );
 };
+
+/* ── LandingPage ────────────────────────────────────────────────────────── */
+const LandingPage: React.FC = () => (
+  <div className="landing-page lp">
+    <Navbar />
+    <main>
+      <Hero />
+      <TrustStrip />
+      <HowItWorks />
+      <Features />
+      <LanguagesSection />
+      <WhatsAppSection />
+      <Pricing />
+      <BlogPreview />
+      <Faq />
+      <FinalCta />
+    </main>
+    <Footer />
+  </div>
+);
 
 export default LandingPage;

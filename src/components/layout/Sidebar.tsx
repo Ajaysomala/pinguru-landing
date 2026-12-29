@@ -1,28 +1,29 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Zap, 
-  Share2, 
-  BarChart3, 
-  Settings, 
-  Sparkles,
+import {
+  LayoutDashboard,
+  Zap,
+  Share2,
+  BarChart3,
+  Settings,
   ChevronLeft,
   ChevronRight,
   Instagram,
   CreditCard,
-  Users
+  Users,
+  LifeBuoy
 } from 'lucide-react';
 import { useAuth } from '../../App';
+import { BrandLogo } from '../ui/BrandLogo';
 
 interface SidebarProps {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ 
-  collapsed = false, 
-  onToggleCollapse = () => {} 
+export const Sidebar: React.FC<SidebarProps> = ({
+  collapsed = false,
+  onToggleCollapse = () => {}
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,130 +31,120 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { label: 'Automations Studio', path: '/rules', icon: Zap },
-    { label: 'Instagram Connect', path: '/connect', icon: Share2 },
-    { label: 'Analytics & Insights', path: '/analytics', icon: BarChart3 },
-    { label: 'Contacts & Leads', path: '/contacts', icon: Users },
+    { label: 'Automations', path: '/rules', icon: Zap },
+    { label: 'Connect Instagram', path: '/connect', icon: Share2 },
+    { label: 'Analytics', path: '/analytics', icon: BarChart3 },
+    { label: 'Contacts', path: '/contacts', icon: Users },
     { label: 'Plan & Billing', path: '/billing', icon: CreditCard },
-    { label: 'Settings & Security', path: '/settings', icon: Settings },
+    { label: 'Settings', path: '/settings', icon: Settings },
+    { label: 'Support', path: '/support', icon: LifeBuoy },
   ];
 
+  const planLabel = `${(user?.plan || 'free').charAt(0).toUpperCase()}${(user?.plan || 'free').slice(1)} plan`;
+
   return (
-    <aside 
+    <aside
+      aria-label="Workspace"
       className={`hidden lg:flex ${
         collapsed ? 'w-20' : 'w-64'
-      } transition-all duration-300 ease-in-out border-r border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#09090B]/90 backdrop-blur-xl flex-col shrink-0 select-none z-40 relative h-full`}
+      } transition-all duration-300 ease-in-out border-r border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-[18px] backdrop-saturate-150 flex-col shrink-0 select-none z-40 relative h-full`}
     >
       {/* Brand Header */}
-      <div className="h-16 px-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
-        {!collapsed ? (
-          <div 
-            onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer group"
-          >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-200">
-              <Sparkles className="w-4.5 h-4.5 text-white" />
-            </div>
-            <div>
-              <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
-                PinGuru
-                <span className="text-[9px] font-mono tracking-wider font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30">
-                  SUITE
-                </span>
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div 
-            onClick={() => navigate('/dashboard')}
-            className="w-9 h-9 mx-auto rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 cursor-pointer hover:scale-105 transition-transform"
-          >
-            <Sparkles className="w-4.5 h-4.5 text-white" />
-          </div>
-        )}
-
+      <div className="h-16 px-4 border-b border-[var(--glass-border)] flex items-center justify-between gap-2">
+        <BrandLogo to="/dashboard" size="md" showWordmark={!collapsed} className={collapsed ? 'mx-auto' : ''} />
         <button
+          type="button"
           onClick={onToggleCollapse}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="p-1.5 rounded-xl text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
+          aria-expanded={!collapsed}
+          className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full border border-transparent text-[var(--text-2)] hover:text-[var(--text-1)] hover:border-[var(--glass-border)] hover:bg-[var(--glass-bg)] transition-colors cursor-pointer shrink-0"
         >
-          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {collapsed ? <ChevronRight className="w-4 h-4" aria-hidden="true" /> : <ChevronLeft className="w-4 h-4" aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Primary Navigation List */}
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+      {/* Primary Navigation */}
+      <nav aria-label="Main navigation" className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = location.pathname === item.path || (item.path === '/rules' && location.pathname.startsWith('/rules'));
           return (
             <button
               key={item.path}
+              type="button"
               onClick={() => navigate(item.path)}
-              className={`w-full flex items-center ${
-                collapsed ? 'justify-center px-0' : 'justify-between px-3.5'
-              } py-2.5 rounded-xl text-xs font-semibold tracking-tight transition-all duration-200 cursor-pointer ${
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={collapsed ? item.label : undefined}
+              className={`relative w-full flex items-center min-h-[48px] ${
+                collapsed ? 'justify-center px-0' : 'px-3.5'
+              } py-2.5 rounded-2xl text-sm font-semibold tracking-tight transition-all duration-200 cursor-pointer border ${
                 isActive
-                  ? 'bg-indigo-50 dark:bg-gradient-to-r dark:from-indigo-600/20 dark:to-violet-600/15 border border-indigo-200 dark:border-indigo-500/40 text-indigo-600 dark:text-white font-semibold shadow-[0_0_15px_rgba(99,102,241,0.15)]'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 border border-transparent'
+                  ? 'bg-gradient-to-r from-violet-600/30 via-pink-500/15 to-cyan-500/15 border-violet-400/50 text-[var(--text-1)] shadow-[0_0_28px_rgba(124,58,237,0.35),inset_0_1px_0_rgba(255,255,255,0.14)]'
+                  : 'text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] border-transparent'
               }`}
               title={collapsed ? item.label : undefined}
             >
-              <div className="flex items-center gap-3">
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-500 dark:text-zinc-400'}`} />
-                {!collapsed && <span>{item.label}</span>}
-              </div>
+              {isActive && (
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 rounded-r-full bg-gradient-to-b from-violet-500 via-pink-500 to-cyan-400 shadow-[0_0_12px_rgba(236,72,153,0.7)]" aria-hidden="true" />
+              )}
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-violet-600 dark:text-cyan-300' : 'text-[var(--text-3)]'}`} aria-hidden="true" />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </span>
             </button>
           );
         })}
       </nav>
 
-      {/* Footer Account Status Panel */}
-      <div className="p-3 border-t border-slate-200 dark:border-white/10 space-y-3">
+      {/* Footer: Instagram status + plan */}
+      <div className="p-3 border-t border-[var(--glass-border)] space-y-3">
         {!collapsed ? (
           <>
-            {/* Instagram Link Mini Card */}
-            <div 
+            <button
+              type="button"
               onClick={() => navigate('/connect')}
-              className="p-3 rounded-2xl bg-slate-50 dark:bg-[#121218]/90 border border-slate-200 dark:border-white/10 shadow-xs space-y-2 cursor-pointer hover:border-indigo-500/40 transition-all"
+              className="glass glass-hover w-full text-left p-3.5 !rounded-2xl space-y-1.5 cursor-pointer"
+              aria-label={user?.instagram_connected ? `Instagram connected as @${user.instagram_username || 'connected'}. Open connection settings` : 'Connect your Instagram account'}
             >
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-1.5">
-                  <Instagram className="w-3.5 h-3.5 text-pink-400" />
-                  <span className="font-mono text-slate-800 dark:text-zinc-200 font-bold truncate max-w-[120px]">
+              <span className="flex items-center justify-between gap-2 text-sm">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Instagram className="w-4 h-4 text-pink-500 shrink-0" aria-hidden="true" />
+                  <span className="font-mono text-[var(--text-1)] font-bold truncate">
                     {user?.instagram_connected ? `@${user.instagram_username || 'connected'}` : 'Not connected'}
                   </span>
-                </div>
+                </span>
                 {user?.instagram_connected ? (
-                  <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#06B6D4]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] shrink-0" aria-hidden="true" />
                 ) : (
-                  <span className="text-[10px] text-amber-500 dark:text-amber-400 font-semibold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/30">Connect</span>
+                  <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-400/15 px-2 py-0.5 rounded-full border border-amber-400/40 shrink-0">Connect</span>
                 )}
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-zinc-400 leading-tight">
-                {user?.instagram_connected ? 'Meta Graph API v20.0 Active' : 'Click to connect Instagram account'}
-              </p>
-            </div>
+              </span>
+              <span className="block text-xs text-[var(--text-2)] leading-snug">
+                {user?.instagram_connected ? 'Instagram is connected and ready.' : 'Connect Instagram to start auto-DMs.'}
+              </span>
+            </button>
 
-            {/* Plan Info */}
-            <div className="px-2 py-1 flex items-center justify-between text-[11px] text-slate-600 dark:text-zinc-400 font-medium">
-              <span className="capitalize">{user?.plan || 'Free'} Plan</span>
-              <button 
-                onClick={() => navigate('/billing')} 
-                className="text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 font-semibold transition-colors cursor-pointer"
+            <div className="px-1 flex items-center justify-between gap-2">
+              <span className="chip chip-active !min-h-[30px] !px-3 !text-xs capitalize">{planLabel}</span>
+              <button
+                type="button"
+                onClick={() => navigate('/billing')}
+                className="min-h-[40px] px-2 text-sm text-violet-700 dark:text-cyan-300 hover:underline font-bold transition-colors cursor-pointer"
               >
                 Upgrade
               </button>
             </div>
           </>
         ) : (
-          <div 
+          <button
+            type="button"
             onClick={() => navigate('/connect')}
-            className="w-10 h-10 mx-auto rounded-xl bg-slate-100 dark:bg-[#121218] border border-slate-200 dark:border-white/10 shadow-xs flex items-center justify-center cursor-pointer hover:border-indigo-500/40"
+            className="glass w-11 h-11 mx-auto !rounded-2xl flex items-center justify-center cursor-pointer hover:border-pink-400/60"
             title={user?.instagram_connected ? `@${user.instagram_username || 'connected'}` : 'Connect Instagram'}
+            aria-label={user?.instagram_connected ? 'Instagram connected. Open connection settings' : 'Connect Instagram'}
           >
-            <Instagram className="w-4 h-4 text-pink-400" />
-          </div>
+            <Instagram className="w-5 h-5 text-pink-500" aria-hidden="true" />
+          </button>
         )}
       </div>
     </aside>

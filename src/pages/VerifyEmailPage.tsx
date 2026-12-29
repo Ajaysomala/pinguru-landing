@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight } from 'lucide-react';
+import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight, Check } from 'lucide-react';
 import { verifyEmailOtp, resendEmailOtp, getMe } from '../lib/api';
 import { useAuth } from '../App';
 import '../styles/auth.css';
@@ -110,35 +110,54 @@ const VerifyEmailPage: React.FC = () => {
   const progress = Math.min(100, Math.max(0, (otp.filter(Boolean).length / 6) * 100));
 
   return (
-    <div className="auth-screen auth-screen-verify">
-      <div className="auth-showcase-orb auth-showcase-orb-a" />
-      <div className="auth-showcase-orb auth-showcase-orb-b" />
-      <div className="auth-verify-card">
-        <Link to="/" className="auth-panel-brand auth-card-brand">
-          <div className="auth-panel-brand-mark">PG</div>
+    <div className="pgc-auth-centered pgc-page">
+      <div className="pgc-otp-card glass">
+        <Link to="/" className="pgc-brand" style={{ justifyContent: 'center', marginBottom: 20 }}>
+          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
           <span>PinGuru</span>
         </Link>
 
-        <div className="auth-verify-icon"><Mail size={24} /></div>
+        <ol className="pgc-steps" aria-label="Account setup progress">
+          <li className="pgc-step done">
+            <span className="pgc-step-dot"><Check size={15} aria-hidden="true" /></span>
+            <span className="pgc-step-label">Create account</span>
+          </li>
+          <li className="pgc-step current" aria-current="step">
+            <span className="pgc-step-dot">2</span>
+            <span className="pgc-step-label">Verify email</span>
+          </li>
+          <li className="pgc-step">
+            <span className="pgc-step-dot">3</span>
+            <span className="pgc-step-label">Set up</span>
+          </li>
+        </ol>
 
-        <h1 className="auth-panel-title" style={{ textAlign: 'center', marginTop: 8 }}>Check your email</h1>
-        <p className="auth-panel-subtitle" style={{ textAlign: 'center', marginBottom: 6 }}>We sent a 6-digit code to</p>
-        <p className="auth-verify-email">{email}</p>
+        <div className="pgc-otp-icon" aria-hidden="true"><Mail size={26} /></div>
+
+        <h1 className="pgc-auth-heading">Check your email</h1>
+        <p className="pgc-auth-sub" style={{ marginBottom: 8 }}>
+          We sent a 6-digit code to
+        </p>
+        <p className="pgc-otp-email">{email}</p>
+        <p className="help-text" style={{ marginTop: -12, marginBottom: 20 }}>
+          Type the code below — it verifies itself when all 6 digits are in.
+          Can't find it? Check your spam or promotions folder.
+        </p>
 
         {error && (
-          <div className="auth-alert error" style={{ marginTop: 12 }} role="alert">
-            <AlertCircle size={15} className="flex-shrink-0" />
+          <div className="pgc-alert pgc-alert-error" role="alert" style={{ textAlign: 'left' }}>
+            <AlertCircle size={17} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
         {success && (
-          <div className="auth-alert success" style={{ marginTop: 12 }} role="status">
-            <CheckCircle size={15} className="flex-shrink-0" />
+          <div className="pgc-alert pgc-alert-success" role="status" style={{ textAlign: 'left' }}>
+            <CheckCircle size={17} aria-hidden="true" />
             <span>{success}</span>
           </div>
         )}
 
-        <div className="otp-container verify" onPaste={handlePaste}>
+        <div className="pgc-otp" onPaste={handlePaste} role="group" aria-label="6-digit verification code">
           {otp.map((digit, i) => (
             <input
               key={i}
@@ -146,9 +165,9 @@ const VerifyEmailPage: React.FC = () => {
               type="text"
               inputMode="numeric"
               autoComplete={i === 0 ? 'one-time-code' : 'off'}
-              aria-label={`Digit ${i + 1} of 6`}"
+              aria-label={`Digit ${i + 1} of 6`}
               maxLength={1}
-              className={`otp-input ${digit ? 'filled' : ''} ${loading ? 'opacity-50' : ''}`}
+              className={digit ? 'filled' : ''}
               value={digit}
               onChange={e => handleChange(i, e.target.value)}
               onKeyDown={e => handleKeyDown(i, e)}
@@ -157,33 +176,50 @@ const VerifyEmailPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="auth-verify-progress">
-          <div className="bar"><span style={{ width: `${progress}%` }} /></div>
-          <p style={{ color: otpExpired ? '#ef4444' : undefined }}>
-            Code expires in <strong>{otpDisplay}</strong>
+        <div className="pgc-otp-progress">
+          <div className="track" aria-hidden="true">
+            <div className="fill" style={{ width: `${progress}%` }} />
+          </div>
+          <p className={otpExpired ? 'expired' : ''} aria-live="off">
+            {otpExpired ? (
+              <>This code has expired. Tap “Resend code” for a new one.</>
+            ) : (
+              <>Code expires in <strong>{otpDisplay}</strong></>
+            )}
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => handleVerify(otp.join(''))}
           disabled={loading || otp.some(d => !d)}
-          className="auth-gradient-btn"
-          style={{ marginTop: 10 }}
+          className="neon-btn pgc-submit"
         >
-          {loading ? 'Verifying...' : <>Verify email <ArrowRight size={16} /></>}
+          {loading ? (
+            <>
+              <span className="pgc-spinner" aria-hidden="true" />
+              <span>Verifying…</span>
+            </>
+          ) : (
+            <>
+              <span>Verify email</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </>
+          )}
         </button>
 
         <button
+          type="button"
           onClick={handleResend}
           disabled={resendCooldown > 0 || resending}
-          className="auth-resend-btn"
+          className="ghost-btn pgc-resend"
         >
-          <RefreshCw size={14} className={resending ? 'animate-spin' : ''} />
-          {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : 'Resend code'}
+          <RefreshCw size={16} aria-hidden="true" className={resending ? 'animate-spin' : ''} />
+          {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
         </button>
 
-        <p className="auth-panel-footer" style={{ marginTop: 8 }}>
-          Wrong email? <Link to="/register">Go back</Link>
+        <p className="pgc-footer-note">
+          Wrong email? <Link to="/register" className="pgc-link">Go back and fix it</Link>
         </p>
       </div>
     </div>

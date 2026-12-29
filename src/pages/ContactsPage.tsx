@@ -1,11 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, ChevronLeft, ChevronRight, Sparkles, Download, RefreshCw, Mail } from 'lucide-react';
-import { getContacts, getContactStats, getDashboardStats, exportContactsCsv } from '../lib/api';
-import { Badge } from '../components/ui/Badge';
+import {
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  RefreshCw,
+  Mail,
+  Users,
+  AlertCircle,
+} from 'lucide-react';
+import { getContacts, getContactStats, exportContactsCsv } from '../lib/api';
 import { useAuth } from '../App';
-import '../styles/dashboard.css';
+import { fetchPlanFlags } from '../components/automations/featureApi';
+import { WhatsAppLeads } from '../components/automations/WhatsAppLeads';
 import '../styles/contacts.css';
-import type { DashboardStats } from '../lib/types';
 
 interface Contact {
   id: string;
@@ -25,17 +33,25 @@ interface ContactStats {
   limit: number | null;
 }
 
+const TRIGGER_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'keyword', label: 'Keyword DM' },
+  { id: 'comment', label: 'Comment' },
+  { id: 'story_mention', label: 'Story reply' },
+  { id: 'new_dm', label: 'New DM' },
+];
+
 const ContactsPage: React.FC = () => {
   const { user: authUser } = useAuth();
-  const [contacts, setContacts]   = useState<Contact[]>([]);
-  const [stats, setStats]         = useState<ContactStats | null>(null);
-  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
-  const [page, setPage]           = useState(1);
-  const [total, setTotal]         = useState(0);
-  const [loading, setLoading]     = useState(true);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [stats, setStats] = useState<ContactStats | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [triggerFilter, setTriggerFilter] = useState('all');
   const [isExporting, setIsExporting] = useState(false);
+  const [whatsappAvailable, setWhatsappAvailable] = useState(false);
 
   const LIMIT = 20;
 
@@ -46,12 +62,11 @@ const ContactsPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [data, s, ds] = await Promise.all([getContacts(p), getContactStats(), getDashboardStats()]);
+      const [data, s] = await Promise.all([getContacts(p), getContactStats()]);
       if (seq !== loadSeq.current) return; // stale page response
       setContacts(Array.isArray(data.contacts) ? data.contacts : []);
       setTotal(data.total);
       setStats(s);
-      setDashboardStats(ds);
     } catch (err: unknown) {
       if (seq !== loadSeq.current) return;
       setLoadError(err instanceof Error ? err.message : 'Failed to load contacts. Please try again.');
@@ -63,6 +78,17 @@ const ContactsPage: React.FC = () => {
   useEffect(() => {
     load(1);
   }, [load]);
+
+  // WhatsApp handoff (backend PR #9): show only when /plans says the
+  // user's plan includes it. No flag = no section, no errors.
+  const plan = authUser?.plan ?? 'free';
+  useEffect(() => {
+    let cancelled = false;
+    fetchPlanFlags(plan).then((flags) => {
+      if (!cancelled) setWhatsappAvailable(flags.whatsappHandoff);
+    });
+    return () => { cancelled = true; };
+  }, [plan]);
 
   const handleExportCsv = async () => {
     setIsExporting(true);
@@ -97,14 +123,21 @@ const ContactsPage: React.FC = () => {
 
   const triggerLabel = (t?: string) => {
     if (!t) return '—';
-    return t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const known: Record<string, string> = {
+      keyword: 'Keyword DM',
+      comment: 'Comment',
+      post_comment: 'Comment',
+      story_mention: 'Story reply',
+      story_reply: 'Story reply',
+      new_dm: 'New DM',
+    };
+    return known[t] ?? t.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   };
 
-  const plan = authUser?.plan ?? 'free';
-  const dmsSentThisMonth = dashboardStats?.dms_sent_this_month ?? 0;
   const recentCutoff = Date.now() - (7 * 24 * 60 * 60 * 1000);
-  const newThisWeek = contacts.filter(c => new Date(c.first_seen_at).getTime() >= recentCutoff).length;
+  const newThisWeek = contacts.filter((c) => new Date(c.first_seen_at).getTime() >= recentCutoff).length;
   const totalDmsToContacts = contacts.reduce((sum, c) => sum + (c.dm_count ?? 0), 0);
+  const emailsOnPage = contacts.filter((c) => c.captured_email || c.email).length;
 
   const filteredContacts = contacts.filter((contact) => {
     const searchText = `${contact.ig_username ?? ''} ${contact.ig_user_id ?? ''} ${contact.display_name ?? ''} ${contact.captured_email ?? ''} ${contact.email ?? ''}`.toLowerCase();
@@ -118,122 +151,205 @@ const ContactsPage: React.FC = () => {
     return seed.slice(0, 2).toUpperCase();
   };
 
+  const hasFilters = Boolean(search) || triggerFilter !== 'all';
+
   return (
-    <div className="page-wrapper contacts-v6-page">
-      <section className="pg-surface-hero contacts-v6-hero">
+    <div className="contacts-page">
+      <div className="contacts-header">
         <div>
-          <p className="pg-surface-kicker"><Sparkles size={12} /> Audience Intelligence</p>
-          <h1 className="pg-surface-title">Contacts</h1>
-          <p className="pg-surface-subtitle">Track every Instagram conversation your automations create and understand where your best leads enter.</p>
+          <h1 className="page-title contacts-title">
+            <span className="contacts-title-icon"><Users size={20} aria-hidden="true" /></span>
+            Contacts
+          </h1>
+          <p className="page-subtitle">
+            Everyone your automations have talked to — your leads, in one place.
+          </p>
         </div>
-        <span className="contacts-v6-chip">{stats ? `${stats.total} total · ${stats.limit ?? '∞'} limit (${plan})` : 'Loading totals…'}</span>
-      </section>
+        <span className="chip contacts-plan-chip">
+          {stats
+            ? `${stats.total} total · ${stats.limit ?? 'unlimited'} on ${plan} plan`
+            : 'Loading totals…'}
+        </span>
+      </div>
 
-      <section className="contacts-v6-stats">
-        <article className="contacts-v6-stat-card">
-          <p className="value">{stats ? stats.total : '—'}</p>
-          <p className="label">Total contacts</p>
-        </article>
-        <article className="contacts-v6-stat-card">
-          <p className="value">{newThisWeek}</p>
-          <p className="label">New this week (this page)</p>
-          <p className="trend up">Last 7 days</p>
-        </article>
-        <article className="contacts-v6-stat-card">
-          <p className="value">{Math.max(totalDmsToContacts, dmsSentThisMonth)}</p>
-          <p className="label">DMs to contacts (this page)</p>
-        </article>
-      </section>
-
-      <section className="contacts-v6-filters">
-        <div className="contacts-v6-search">
-          <Search size={16} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Filter contacts on this page" placeholder="Filter this page by username, ID, or email..." />
+      {/* Stats — page-level numbers are labelled as such */}
+      <div className="contacts-stats">
+        <div className="stat-card contacts-stat">
+          <p className="contacts-stat-value">{stats ? stats.total : '—'}</p>
+          <p className="contacts-stat-label">Total contacts</p>
         </div>
-        <select aria-label="Filter by trigger type" value={triggerFilter} onChange={(e) => setTriggerFilter(e.target.value)}>
-          <option value="all">All triggers</option>
-          <option value="keyword">Keyword</option>
-          <option value="comment">Comment</option>
-          <option value="story_mention">Story reply</option>
-          <option value="new_dm">New DM</option>
-        </select>
+        <div className="stat-card contacts-stat">
+          <p className="contacts-stat-value">{newThisWeek}</p>
+          <p className="contacts-stat-label">New in last 7 days (this page)</p>
+        </div>
+        <div className="stat-card contacts-stat">
+          <p className="contacts-stat-value">{totalDmsToContacts}</p>
+          <p className="contacts-stat-label">DMs received (this page)</p>
+        </div>
+        <div className="stat-card contacts-stat">
+          <p className="contacts-stat-value">{emailsOnPage}</p>
+          <p className="contacts-stat-label">Emails collected (this page)</p>
+        </div>
+      </div>
+
+      {whatsappAvailable && (
+        <WhatsAppLeads onUnavailable={() => setWhatsappAvailable(false)} />
+      )}
+
+      {/* Search / filter / export */}
+      <div className="glass contacts-filter-bar">
+        <div className="contacts-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input-glass contacts-search-input"
+            aria-label="Filter contacts on this page"
+            placeholder="Filter this page by username or email…"
+            type="search"
+          />
+        </div>
+        <div className="contacts-filter-pills" role="group" aria-label="Filter by how they found you">
+          {TRIGGER_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={triggerFilter === f.id}
+              onClick={() => setTriggerFilter(f.id)}
+              className={`chip contacts-filter-chip ${triggerFilter === f.id ? 'chip-active' : ''}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={handleExportCsv}
           disabled={isExporting}
-          className="contacts-v6-export-btn"
-          title="Export Contacts to CSV"
+          className="ghost-btn contacts-export-btn"
+          title="Download all contacts as a CSV file"
         >
-          {isExporting ? <RefreshCw size={15} className="animate-spin" /> : <Download size={15} />}
-          <span>{isExporting ? 'Exporting...' : 'Export to CSV'}</span>
+          {isExporting
+            ? <RefreshCw size={15} className="animate-spin" aria-hidden="true" />
+            : <Download size={15} aria-hidden="true" />}
+          <span>{isExporting ? 'Exporting…' : 'Export CSV'}</span>
         </button>
-      </section>
+      </div>
+      <p className="help-text contacts-filter-note">
+        Search and filters apply to the {LIMIT} contacts on this page. Export downloads everyone.
+      </p>
 
-      <section className="contacts-v6-table-wrap">
-        <table className="contacts-v6-table">
+      {/* Table (cards on mobile) */}
+      <section className="glass contacts-table-wrap" aria-label="Your contacts">
+        <table className="contacts-table">
           <thead>
             <tr>
-              <th>Contact</th>
-              <th>Captured Email</th>
-              <th>Trigger Type</th>
-              <th>DMs Received</th>
-              <th>Last Seen</th>
+              <th scope="col">Contact</th>
+              <th scope="col">Email collected</th>
+              <th scope="col">Found you via</th>
+              <th scope="col">DMs</th>
+              <th scope="col">Last seen</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={5} className="contacts-v6-empty">Loading contacts...</td>
-              </tr>
+              [1, 2, 3, 4].map((i) => (
+                <tr key={i} className="contacts-skeleton-row" aria-hidden="true">
+                  <td colSpan={5}><div className="skeleton contacts-skeleton-line" /></td>
+                </tr>
+              ))
             ) : loadError ? (
               <tr>
-                <td colSpan={5} className="contacts-v6-empty" role="alert">
-                  {loadError}{' '}
-                  <button type="button" onClick={() => load(page)} className="underline font-semibold min-h-[40px] px-2 cursor-pointer">Retry</button>
+                <td colSpan={5}>
+                  <div className="contacts-empty" role="alert">
+                    <AlertCircle size={28} aria-hidden="true" />
+                    <p>{loadError}</p>
+                    <button type="button" onClick={() => load(page)} className="neon-btn contacts-retry-btn">
+                      Try again
+                    </button>
+                  </div>
                 </td>
               </tr>
             ) : filteredContacts.length === 0 ? (
               <tr>
-                <td colSpan={5} className="contacts-v6-empty">No contacts found.</td>
+                <td colSpan={5}>
+                  <div className="empty-state contacts-empty">
+                    <p><strong>{hasFilters ? 'No contacts match on this page' : 'No contacts yet'}</strong></p>
+                    <p>
+                      {hasFilters
+                        ? 'Try a different search, or clear the filters.'
+                        : 'When someone comments your keyword or DMs you, they will appear here automatically.'}
+                    </p>
+                    {hasFilters && (
+                      <button
+                        type="button"
+                        className="ghost-btn contacts-clear-btn"
+                        onClick={() => { setSearch(''); setTriggerFilter('all'); }}
+                      >
+                        Clear search &amp; filters
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
             ) : (
               filteredContacts.map((contact) => (
                 <tr key={contact.id}>
-                  <td>
-                    <div className="contacts-v6-contact-cell">
-                      <div className="contacts-v6-avatar">{initialsFrom(contact)}</div>
-                      <div>
-                        <p className="name">@{contact.ig_username || contact.ig_user_id}</p>
-                        <p className="id">{contact.ig_user_id}</p>
+                  <td data-label="Contact">
+                    <div className="contacts-contact-cell">
+                      <div className="contacts-avatar" aria-hidden="true">{initialsFrom(contact)}</div>
+                      <div className="contacts-contact-copy">
+                        <p className="contacts-name">@{contact.ig_username || contact.ig_user_id}</p>
+                        {contact.display_name && <p className="contacts-id">{contact.display_name}</p>}
                       </div>
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Email collected">
                     {contact.captured_email || contact.email ? (
-                      <Badge variant="indigo">
-                        <Mail size={11} className="mr-1 inline-block shrink-0" />
+                      <span className="chip contacts-email-chip">
+                        <Mail size={12} aria-hidden="true" />
                         {contact.captured_email || contact.email}
-                      </Badge>
+                      </span>
                     ) : (
-                      <span style={{ color: 'var(--color-muted)', fontSize: '0.85rem' }}>—</span>
+                      <span className="contacts-none">Not collected</span>
                     )}
                   </td>
-                  <td><Badge variant="gray">{triggerLabel(contact.trigger_type)}</Badge></td>
-                  <td className="num">{contact.dm_count}</td>
-                  <td>{formatDate(contact.last_seen_at)}</td>
+                  <td data-label="Found you via">
+                    <span className="chip">{triggerLabel(contact.trigger_type)}</span>
+                  </td>
+                  <td data-label="DMs" className="contacts-num">{contact.dm_count}</td>
+                  <td data-label="Last seen">{formatDate(contact.last_seen_at)}</td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
+        {loading && <p className="sr-only" role="status">Loading contacts…</p>}
       </section>
 
       {totalPages > 1 && (
-        <div className="contacts-v6-pagination">
-          <p>Showing {(page - 1) * LIMIT + 1}-{Math.min(page * LIMIT, total)} of {total}</p>
-          <div>
-            <button type="button" aria-label="Previous page" onClick={() => handlePage(page - 1)} disabled={page === 1 || loading}><ChevronLeft size={16} /></button>
-            <button type="button" aria-label="Next page" onClick={() => handlePage(page + 1)} disabled={page === totalPages || loading}><ChevronRight size={16} /></button>
+        <div className="contacts-pagination">
+          <p>Showing {(page - 1) * LIMIT + 1}–{Math.min(page * LIMIT, total)} of {total}</p>
+          <div className="contacts-pagination-btns">
+            <button
+              type="button"
+              aria-label="Previous page"
+              className="ghost-btn contacts-page-btn"
+              onClick={() => handlePage(page - 1)}
+              disabled={page === 1 || loading}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <span className="contacts-page-indicator">Page {page} of {totalPages}</span>
+            <button
+              type="button"
+              aria-label="Next page"
+              className="ghost-btn contacts-page-btn"
+              onClick={() => handlePage(page + 1)}
+              disabled={page === totalPages || loading}
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}

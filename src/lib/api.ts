@@ -285,7 +285,7 @@ export async function submitRefundRequest(formData: FormData): Promise<{ message
   });
   const data = await readJson(res);
   if (!res.ok) throw new Error(asErrorMessage(data, 'Failed to submit refund request'));
-  return data;
+  return { message: typeof data?.message === 'string' ? data.message : 'Refund request submitted' };
 }
 
 export async function loginUser(email: string, password: string) {

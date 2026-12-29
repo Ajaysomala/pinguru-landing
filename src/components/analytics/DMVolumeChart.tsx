@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
 	Area,
@@ -11,23 +11,54 @@ import {
 } from 'recharts';
 import { ChevronRight, Lock, MessageSquare } from 'lucide-react';
 import type { AnalyticsData } from '../../lib/types';
+import '../../styles/analytics.css';
 
 interface DMVolumeChartProps {
 	isLocked: boolean;
 	loading: boolean;
 	data: AnalyticsData[];
 	days: 7 | 30;
-	onDaysChange: (days: 7 | 30) => void;
+	/** Omit when the page already renders its own date-range control. */
+	onDaysChange?: (days: 7 | 30) => void;
 }
+
+/** Axis/grid colours that stay readable in both themes. */
+const useChartTheme = () => {
+	const read = () =>
+		typeof document !== 'undefined' &&
+		document.documentElement.getAttribute('data-theme') === 'light';
+	const [isLight, setIsLight] = useState<boolean>(read);
+
+	useEffect(() => {
+		const observer = new MutationObserver(() => setIsLight(read()));
+		observer.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-theme'],
+		});
+		return () => observer.disconnect();
+	}, []);
+
+	return {
+		tick: isLight ? '#3E4468' : '#B8BEDD',
+		grid: isLight ? 'rgba(80, 90, 180, 0.16)' : 'rgba(255, 255, 255, 0.10)',
+	};
+};
+
+const formatDate = (value: string) => {
+	const date = new Date(value);
+	return Number.isNaN(date.getTime())
+		? value
+		: date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
 
 const CustomTooltip = ({ active, payload, label }: any) => {
 	if (!active || !payload?.length) return null;
 
 	return (
-		<div className="bg-[#121218]/95 border border-white/10 rounded-xl shadow-xl px-3.5 py-2.5 text-xs backdrop-blur-md">
-			<p className="font-semibold text-zinc-300 mb-1">{label}</p>
-			<p className="text-indigo-400 font-bold">{payload[0]?.value ?? 0} DMs sent</p>
-			{payload[1] && <p className="text-cyan-400 font-medium">{payload[1]?.value ?? 0} successful</p>}
+		<div className="pgc-chart-tooltip">
+			<div className="date">{formatDate(label)}</div>
+			<div className="sent">{payload[0]?.value ?? 0} DMs sent</div>
+			{payload[1] && <div className="delivered">{payload[1]?.value ?? 0} delivered</div>}
 		</div>
 	);
 };
@@ -39,15 +70,25 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 	days,
 	onDaysChange,
 }) => {
+	const theme = useChartTheme();
+
 	return (
 		<div className="chart-card">
 			<div className="chart-header">
-				<h3 className="chart-title">DM Volume</h3>
-				{!isLocked && (
-					<div className="chart-toggle">
+				<div>
+					<h3 className="chart-title">DMs sent each day</h3>
+					<p className="chart-subtitle">
+						How many automatic DMs PinGuru sent for you, and how many reached
+						people's inbox, over the last {days} days.
+					</p>
+				</div>
+				{!isLocked && onDaysChange && (
+					<div className="chart-toggle" role="group" aria-label="Date range">
 						{([7, 30] as const).map((range) => (
 							<button
 								key={range}
+								type="button"
+								aria-pressed={days === range}
 								className={`chart-toggle-btn ${days === range ? 'active' : ''}`}
 								onClick={() => onDaysChange(range)}
 							>
@@ -60,97 +101,130 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 
 			{isLocked ? (
 				<div className="gated-overlay">
-					<div className="gated-blur h-56 flex items-end gap-1 px-4 pb-4">
-						{[40, 65, 35, 80, 50, 90, 45, 70, 55, 85, 30, 75, 60, 95].map((height, i) => (
-							<div key={i} className="flex-1 bg-primary-light rounded-t-sm" style={{ height: `${height}%` }} />
-						))}
-					</div>
 					<div className="gated-message">
 						<div className="gated-icon">
-							<Lock size={20} />
+							<Lock size={22} />
 						</div>
-						<p className="gated-title">Premium analytics is locked</p>
-						<p className="gated-desc">Upgrade to Starter or Pro to see your DM volume charts and success rate.</p>
-						<Link
-							to="/billing"
-							className="inline-flex items-center gap-1 mt-2 bg-primary text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-primary-hover transition-colors"
-						>
-							Upgrade now <ChevronRight size={13} />
+						<p className="gated-title">Detailed analytics is a paid feature</p>
+						<p className="gated-desc">
+							Upgrade to Starter or Pro to see your daily DM charts and delivery
+							rate.
+						</p>
+						<Link to="/billing" className="neon-btn">
+							See plans <ChevronRight size={15} />
 						</Link>
 					</div>
 				</div>
 			) : loading ? (
-				<div className="flex justify-center items-center h-56">
-					<svg className="animate-spin h-6 w-6 text-primary" viewBox="0 0 24 24" fill="none">
-						<circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-						<path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-					</svg>
+				<div className="pgc-chart-state" role="status" aria-label="Loading chart">
+					<div className="pgc-chart-spinner" aria-hidden="true" />
+					<span>Loading your results…</span>
 				</div>
 			) : data.length === 0 ? (
-				<div className="flex flex-col items-center justify-center h-56 text-slate-400">
-					<MessageSquare size={32} className="mb-2 opacity-30" />
-					<p className="text-sm">No data for this period yet</p>
+				<div className="pgc-chart-state">
+					<MessageSquare size={30} aria-hidden="true" />
+					<strong>No DMs sent in this period yet</strong>
+					<span>
+						When someone comments your keyword and PinGuru sends a DM, it will
+						show up here.
+					</span>
+					<Link to="/rules" className="neon-btn">
+						Create your first flow <ChevronRight size={15} />
+					</Link>
 				</div>
 			) : (
-				<ResponsiveContainer width="100%" height={240}>
-					<AreaChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-						<defs>
-							<linearGradient id="dmGradient" x1="0" y1="0" x2="0" y2="1">
-								<stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
-								<stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
-							</linearGradient>
-							<linearGradient id="successGradient" x1="0" y1="0" x2="0" y2="1">
-								<stop offset="5%" stopColor="#06B6D4" stopOpacity={0.25} />
-								<stop offset="95%" stopColor="#06B6D4" stopOpacity={0} />
-							</linearGradient>
-						</defs>
-						<CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.08)" vertical={false} />
-						<XAxis
-							dataKey="date"
-							tick={{ fontSize: 11, fill: '#71717A' }}
-							tickLine={false}
-							axisLine={false}
-							tickFormatter={(value) =>
-								new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-							}
-						/>
-						<YAxis tick={{ fontSize: 11, fill: '#71717A' }} tickLine={false} axisLine={false} />
-						<Tooltip content={<CustomTooltip />} />
-						<Area
-							type="monotone"
-							dataKey="dms_sent"
-							name="DMs Sent"
-							stroke="#6366F1"
-							strokeWidth={2.5}
-							fill="url(#dmGradient)"
-							dot={false}
-							activeDot={{ r: 4, strokeWidth: 0, fill: '#818CF8' }}
-						/>
-						<Area
-							type="monotone"
-							dataKey="success_count"
-							name="Successful"
-							stroke="#06B6D4"
-							strokeWidth={2}
-							fill="url(#successGradient)"
-							dot={false}
-							activeDot={{ r: 4, strokeWidth: 0, fill: '#22D3EE' }}
-						/>
-					</AreaChart>
-				</ResponsiveContainer>
-			)}
-
-			{!isLocked && !loading && data.length > 0 && (
-				<div className="flex items-center gap-5 mt-3 pt-3 border-t border-white/10">
-					<div className="flex items-center gap-1.5 text-xs text-zinc-400">
-						<span className="w-3 h-0.5 bg-indigo-500 rounded-full inline-block" />DMs Sent
+				<>
+					<div
+						role="img"
+						aria-label={`Chart of DMs sent and delivered each day over the last ${days} days. The same numbers are in the daily values table below.`}
+					>
+						<ResponsiveContainer width="100%" height={280}>
+							<AreaChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
+								<defs>
+									<linearGradient id="pgcSentStroke" x1="0" y1="0" x2="1" y2="0">
+										<stop offset="0%" stopColor="#7C3AED" />
+										<stop offset="55%" stopColor="#EC4899" />
+										<stop offset="100%" stopColor="#06B6D4" />
+									</linearGradient>
+									<linearGradient id="pgcSentFill" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0%" stopColor="#EC4899" stopOpacity={0.38} />
+										<stop offset="55%" stopColor="#7C3AED" stopOpacity={0.18} />
+										<stop offset="100%" stopColor="#06B6D4" stopOpacity={0.02} />
+									</linearGradient>
+									<linearGradient id="pgcDeliveredFill" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0%" stopColor="#22D3EE" stopOpacity={0.30} />
+										<stop offset="100%" stopColor="#22D3EE" stopOpacity={0.02} />
+									</linearGradient>
+								</defs>
+								<CartesianGrid
+									strokeDasharray="3 6"
+									stroke={theme.grid}
+									vertical={false}
+								/>
+								<XAxis
+									dataKey="date"
+									tick={{ fontSize: 12, fill: theme.tick }}
+									tickLine={false}
+									axisLine={false}
+									tickMargin={10}
+									minTickGap={28}
+									tickFormatter={formatDate}
+								/>
+								<YAxis
+									tick={{ fontSize: 12, fill: theme.tick }}
+									tickLine={false}
+									axisLine={false}
+									tickMargin={8}
+									width={44}
+									allowDecimals={false}
+									label={{
+										value: 'DMs per day',
+										angle: -90,
+										position: 'insideLeft',
+										fill: theme.tick,
+										fontSize: 12,
+									}}
+								/>
+								<Tooltip
+									content={<CustomTooltip />}
+									cursor={{ stroke: theme.grid, strokeWidth: 1 }}
+								/>
+								<Area
+									type="monotone"
+									dataKey="dms_sent"
+									name="DMs sent"
+									stroke="url(#pgcSentStroke)"
+									strokeWidth={3}
+									fill="url(#pgcSentFill)"
+									dot={false}
+									activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#EC4899' }}
+								/>
+								<Area
+									type="monotone"
+									dataKey="success_count"
+									name="Delivered"
+									stroke="#22D3EE"
+									strokeWidth={2.5}
+									fill="url(#pgcDeliveredFill)"
+									dot={false}
+									activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#22D3EE' }}
+								/>
+							</AreaChart>
+						</ResponsiveContainer>
 					</div>
-					<div className="flex items-center gap-1.5 text-xs text-zinc-400">
-						<span className="w-3 h-0.5 bg-cyan-400 rounded-full inline-block" />Successful
+					<div className="pgc-chart-legend" aria-hidden="true">
+						<span>
+							<span className="pgc-legend-swatch pgc-legend-sent" /> DMs sent
+						</span>
+						<span>
+							<span className="pgc-legend-swatch pgc-legend-delivered" /> Delivered to
+							inbox
+						</span>
 					</div>
-				</div>
+				</>
 			)}
 		</div>
 	);
 };
 
+export default DMVolumeChart;

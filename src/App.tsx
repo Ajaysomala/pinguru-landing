@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { getProfile, UNAUTHORIZED_EVENT } from './lib/api';
 import { session } from './lib/storage';
 import { AppShell } from './components/layout/AppShell';
@@ -307,7 +307,7 @@ const RequireAuth: React.FC<RequireAuthProps> = ({ children, shell = true, allow
 };
 
 const PublicOnly: React.FC<{ children: React.ReactNode; renderWhileChecking?: boolean }> = ({ children, renderWhileChecking = false }) => {
-  const { user, status, authError } = useAuth();
+  const { user, status } = useAuth();
   const location = useLocation();
   if (status === 'checking' && !renderWhileChecking) return <Spinner />;
   if (status === 'ok') {
@@ -372,14 +372,33 @@ const Page: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     <RouteErrorBoundary resetKey={location.pathname}>
       <React.Suspense fallback={
         <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-label="Loading page">
-          <div className="w-6 h-6 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
+          <div className="page-loader" aria-hidden="true" />
         </div>
       }>
-        {children}
+        <div key={location.pathname} className="page-enter">{children}</div>
       </React.Suspense>
     </RouteErrorBoundary>
   );
 };
+
+// Friendly 404 — clear next steps instead of a silent redirect home.
+const NotFoundPage: React.FC = () => (
+  <main className="page-shell flex min-h-[80vh] items-center justify-center py-16">
+    <section className="glass glass-strong w-full max-w-xl rounded-3xl p-8 text-center sm:p-12" aria-labelledby="not-found-title">
+      <p className="gradient-text text-6xl font-extrabold tracking-tight sm:text-7xl" aria-hidden="true">404</p>
+      <h1 id="not-found-title" className="page-title mt-4">This page took a wrong turn</h1>
+      <p className="page-subtitle mt-3">
+        The link may be old, or the page may have moved. Your automations are safe —
+        pick a place below to keep going.
+      </p>
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Link to="/" className="neon-btn">Go to homepage</Link>
+        <Link to="/dashboard" className="ghost-btn">Open dashboard</Link>
+        <Link to="/support" className="ghost-btn">Get help</Link>
+      </div>
+    </section>
+  </main>
+);
 
 const SupportRoute: React.FC = () => {
   const { user, status, authError } = useAuth();
@@ -403,6 +422,7 @@ const App: React.FC = () => (
         <AuthProvider>
           <ToastProvider>
             <RouteSEO />
+            <div className="aurora-bg" aria-hidden="true" />
             <CookieBanner />
             <Routes>
               {/* Public — landing renders immediately, never gated on the auth API */}
@@ -443,7 +463,7 @@ const App: React.FC = () => (
               <Route path="/refund"       element={<RequireAuth><Page><RefundPage /></Page></RequireAuth>} />
 
               {/* Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Page><NotFoundPage /></Page>} />
             </Routes>
           </ToastProvider>
         </AuthProvider>

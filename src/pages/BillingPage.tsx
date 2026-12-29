@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, Zap, Users, CreditCard, ExternalLink, AlertCircle, MessageSquare, Sparkles } from 'lucide-react';
-import { cancelPendingCheckout, createPlanCheckout, getCustomerPortalUrl, getPlanStatus } from '../lib/api';
-import type { PlanStatus } from '../lib/types';
+import { Check, CreditCard, ExternalLink, AlertCircle, RefreshCw, ReceiptText } from 'lucide-react';
+import { cancelPendingCheckout, createPlanCheckout, getContactStats, getCustomerPortalUrl, getDashboardStats, getPlanStatus } from '../lib/api';
+import type { DashboardStats, PlanFeatureFlags, PlanStatus } from '../lib/types';
+import { fetchPlanFlags } from '../components/automations/featureApi';
+import { PlanCard } from '../components/billing/PlanCard';
 import { sanitizeApiError } from '../lib/utils';
-import '../styles/dashboard.css';
 import '../styles/billing.css';
 import { session } from '../lib/storage';
 
@@ -43,7 +44,7 @@ const PLANS: PlanDef[] = [
     features: [
       'Basic analytics',
       'Email support',
-      'DM footer: © PinGuru',
+      'Small “© PinGuru” footer in DMs',
     ],
   },
   {
@@ -54,8 +55,9 @@ const PLANS: PlanDef[] = [
     highlight: { rules: '15 automation flows', dms: 'Unlimited DMs', contacts: 'Unlimited contacts' },
     features: [
       'Premium analytics',
-      'No DM footer branding',
+      'No PinGuru footer in your DMs',
       'Ask-to-follow before DM delivery',
+      'Collect emails in DM (lead capture)',
       'Priority email support (faster queue)',
     ],
     popular: true,
@@ -69,8 +71,10 @@ const PLANS: PlanDef[] = [
     features: [
       'Premium analytics',
       '24/7 faster support response',
-      'No DM footer branding',
+      'No PinGuru footer in your DMs',
       'Ask-to-follow before DM delivery',
+      'Collect emails in DM (lead capture)',
+      'Public comment replies + image DMs',
     ],
   },
 ];
@@ -130,6 +134,9 @@ const BillingPage: React.FC = () => {
   const [banner, setBanner] = useState<StatusBanner | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [pollingSuppressedUntil, setPollingSuppressedUntil] = useState<number>(() => getBillingPollSuppressedUntil());
+  const [planFlags, setPlanFlags] = useState<PlanFeatureFlags | null>(null);
+  const [usageStats, setUsageStats] = useState<DashboardStats | null>(null);
+  const [contactUsage, setContactUsage] = useState<{ total: number; limit: number | null } | null>(null);
 
   const hasProcessingParam = searchParams.get('payment') === 'processing';
   const isPollingSuppressed = pollingSuppressedUntil > Date.now();
@@ -186,6 +193,18 @@ const BillingPage: React.FC = () => {
 
     init();
   }, [fetchStatus]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPlanFlags(null).then((flags) => { if (!cancelled) setPlanFlags(flags); });
+    getDashboardStats()
+      .then((stats) => { if (!cancelled && stats) setUsageStats(stats); })
+      .catch(() => { /* usage meters simply stay hidden */ });
+    getContactStats()
+      .then((stats) => { if (!cancelled) setContactUsage(stats); })
+      .catch(() => { /* usage meters simply stay hidden */ });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     const onFocus = () => {
@@ -383,210 +402,262 @@ const BillingPage: React.FC = () => {
     }
   };
 
-  const bannerClass = banner
-    ? banner.kind === 'success'
-      ? 'billing-v6-banner success'
-      : banner.kind === 'processing'
-        ? 'billing-v6-banner processing'
-        : 'billing-v6-banner timeout'
-    : '';
+  const bannerClass = banner ? `billing-banner ${banner.kind}` : '';
+
+  // Prices and feature flags come from /plans when the backend reports
+  // them; otherwise the known plan definitions above are used.
+  const planMonthlyPrice = (plan: PlanDef): number =>
+    planFlags?.priceInrByPlan[plan.id] ?? plan.monthlyPrice;
+  const planFeatures = (plan: PlanDef): string[] => {
+    const features = [...plan.features];
+    const flags = planFlags?.byPlan[plan.id];
+    if (flags?.multilingualMatching) {
+      features.push('Multilingual keywords (Hinglish + Telugu/Tamil/Kannada/Malayalam)');
+    }
+    if (flags?.whatsappHandoff) {
+      features.push('WhatsApp lead handoff');
+    }
+    return features;
+  };
+  const ruleLimitFor = (planId: string | null): number | null =>
+    planId === 'free' ? 5 : planId === 'starter' ? 15 : null;
+
+  const ruleLimit = ruleLimitFor(currentPlan);
+  const usageMeters: Array<{ label: string; used: number; limit: number | null; note: string }> = [];
+  if (usageStats) {
+    usageMeters.push({
+      label: 'Automation flows',
+      used: usageStats.active_rules,
+      limit: ruleLimit,
+      note: ruleLimit === null ? 'Unlimited on your plan' : `${usageStats.active_rules} of ${ruleLimit} active`,
+    });
+    usageMeters.push({
+      label: 'DMs sent this month',
+      used: usageStats.dms_sent_this_month,
+      limit: usageStats.dm_limit ?? null,
+      note: usageStats.dm_limit ? `${usageStats.dms_sent_this_month} of ${usageStats.dm_limit}` : 'Unlimited DMs on every plan',
+    });
+  }
+  if (contactUsage) {
+    usageMeters.push({
+      label: 'Contacts',
+      used: contactUsage.total,
+      limit: contactUsage.limit,
+      note: contactUsage.limit ? `${contactUsage.total} of ${contactUsage.limit}` : 'Unlimited contacts on your plan',
+    });
+  }
 
   return (
-    <div className="page-wrapper billing-v6-page">
-      <section className="pg-surface-hero billing-v6-header">
+    <div className="billing-page">
+      <div className="billing-header">
         <div>
-          <p className="pg-surface-kicker"><Sparkles size={12} /> Premium Growth Plans</p>
-          <h1 className="pg-surface-title">Billing &amp; Plans</h1>
-          <p className="pg-surface-subtitle">Choose your plan, manage subscription status, and unlock the workflows that match your growth stage.</p>
+          <h1 className="page-title billing-title">
+            <span className="billing-title-icon"><CreditCard size={20} aria-hidden="true" /></span>
+            Billing &amp; plans
+          </h1>
+          <p className="page-subtitle">
+            Simple pricing in rupees. Unlimited DMs on every plan — upgrade only
+            when you need more flows and growth features.
+          </p>
         </div>
-      </section>
+      </div>
 
       {error && (
-        <div className="billing-v6-error" role="alert">
-          <AlertCircle size={15} /> {error}
+        <div className="billing-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" /> <span>{error}</span>
         </div>
       )}
 
       {banner && (
         <div className={bannerClass} role="status" aria-live="polite">
-          {banner.kind === 'success' ? <Check size={15} /> : <AlertCircle size={15} />}
+          {banner.kind === 'success'
+            ? <Check size={16} aria-hidden="true" />
+            : <RefreshCw size={16} className={banner.kind === 'processing' ? 'animate-spin' : ''} aria-hidden="true" />}
           <span>{banner.message}</span>
         </div>
       )}
 
-      {/* Current plan + backend status */}
+      {/* Current plan — never guessed while loading */}
+      {loading && (
+        <div className="glass billing-current-card" role="status" aria-label="Loading your current plan">
+          <div className="skeleton billing-current-skeleton" />
+        </div>
+      )}
+      {!loading && !planStatus && (
+        <div className="billing-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>We couldn&apos;t load your current plan, so upgrades are paused.</span>
+          <button
+            type="button"
+            className="ghost-btn billing-retry-btn"
+            onClick={() => { setLoading(true); fetchStatus().then(() => setError('')).catch((err: unknown) => setError(sanitizeApiError(err))).finally(() => setLoading(false)); }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {!loading && planStatus && (
-        <div className="billing-info-card billing-v6-info-card">
-          <div className="billing-v6-info-icon">
-            <CreditCard size={18} />
-          </div>
-          <div className="billing-v6-info-copy">
-            <p className="eyebrow">Active subscription</p>
-            <p className="headline">
-              <span className="plan">{planStatus.current_plan}</span>
+        <section className="glass billing-current-card" aria-label="Your current subscription">
+          <div className="billing-current-icon"><CreditCard size={19} aria-hidden="true" /></div>
+          <div className="billing-current-copy">
+            <p className="billing-current-eyebrow">Your plan</p>
+            <p className="billing-current-headline">
+              <span className="billing-current-plan gradient-text">{planStatus.current_plan}</span>
               <span> · {planStatus.current_billing_cycle || 'monthly'}</span>
-              {planStatus.pending_plan && <span className="pending"> · Pending: {planStatus.pending_plan}</span>}
+              {planStatus.pending_plan && (
+                <span className="chip billing-pending-chip">Pending: {planStatus.pending_plan}</span>
+              )}
             </p>
-            <p className="meta">
-              Provider: {formatProvider(planStatus.payment_provider)} · Subscription: {planStatus.subscription_id || 'none'}
+            <p className="billing-current-meta">
+              Paid via {formatProvider(planStatus.payment_provider)}
+              {planStatus.subscription_id ? ` · Subscription ${planStatus.subscription_id}` : ''}
               {planStatus.pending_billing_cycle ? ` · Pending cycle: ${planStatus.pending_billing_cycle}` : ''}
             </p>
           </div>
-          <button
-            onClick={handleManagePortal}
-            disabled={portalLoading}
-            className="billing-v6-info-btn"
-          >
-            {portalLoading ? (
-              <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
-            ) : <ExternalLink size={12} />}
-            Manage
-          </button>
-          {planStatus.is_checkout_pending && (
-            <button
-              onClick={handleCancelPending}
-              disabled={cancelLoading}
-              className="billing-v6-info-btn danger"
-            >
-              {cancelLoading ? (
-                <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
-              ) : null}
-              Cancel Pending
+          <div className="billing-current-actions">
+            <button type="button" onClick={handleManagePortal} disabled={portalLoading} className="ghost-btn billing-manage-btn">
+              {portalLoading
+                ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+                : <ExternalLink size={14} aria-hidden="true" />}
+              Manage subscription
             </button>
-          )}
-        </div>
+            {planStatus.is_checkout_pending && (
+              <button type="button" onClick={handleCancelPending} disabled={cancelLoading} className="ghost-btn billing-manage-btn is-danger">
+                {cancelLoading && <RefreshCw size={14} className="animate-spin" aria-hidden="true" />}
+                Cancel pending checkout
+              </button>
+            )}
+          </div>
+        </section>
       )}
 
-      {loading && (
-        <div className="billing-v6-banner processing" role="status">Loading your current plan…</div>
-      )}
-      {!loading && !planStatus && (
-        <div className="billing-v6-error" role="alert">
-          <AlertCircle size={15} />
-          <span>We couldn&apos;t load your current plan, so upgrades are paused. </span>
-          <button type="button" className="underline font-semibold min-h-[40px] px-2 cursor-pointer" onClick={() => { setLoading(true); fetchStatus().then(() => setError('')).catch((err: unknown) => setError(sanitizeApiError(err))).finally(() => setLoading(false)); }}>Retry</button>
-        </div>
+      {/* Usage meters (real numbers only) */}
+      {usageMeters.length > 0 && (
+        <section className="glass billing-usage-card" aria-label="Your usage">
+          <h2 className="billing-section-title">Your usage</h2>
+          <div className="billing-usage-grid">
+            {usageMeters.map((meter) => {
+              const pct = meter.limit && meter.limit > 0
+                ? Math.min(100, Math.round((meter.used / meter.limit) * 100))
+                : null;
+              return (
+                <div key={meter.label} className="billing-meter">
+                  <div className="billing-meter-head">
+                    <span className="billing-meter-label">{meter.label}</span>
+                    <span className="billing-meter-value">{meter.used.toLocaleString('en-IN')}</span>
+                  </div>
+                  {pct !== null ? (
+                    <div
+                      className="billing-meter-track"
+                      role="progressbar"
+                      aria-valuenow={pct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${meter.label}: ${meter.note}`}
+                    >
+                      <div className="billing-meter-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                  ) : (
+                    <div className="billing-meter-track is-unlimited" aria-hidden="true">
+                      <div className="billing-meter-fill" style={{ width: '100%' }} />
+                    </div>
+                  )}
+                  <p className="billing-meter-note">{meter.note}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
-      <div className="billing-v6-cycle-switch" role="group" aria-label="Billing cycle">
+      {/* Billing cycle switch */}
+      <div className="billing-cycle-switch" role="group" aria-label="Billing cycle">
         {(Object.keys(BILLING_CYCLE_META) as BillingCycle[]).map((cycle) => (
           <button
             key={cycle}
             type="button"
             onClick={() => setBillingCycle(cycle)}
             aria-pressed={billingCycle === cycle}
-            className={billingCycle === cycle ? 'active' : ''}
+            className={`chip billing-cycle-btn ${billingCycle === cycle ? 'chip-active' : ''}`}
           >
             {BILLING_CYCLE_META[cycle].label}
+            {BILLING_CYCLE_META[cycle].discount > 0 && (
+              <span className="billing-cycle-save">−{Math.round(BILLING_CYCLE_META[cycle].discount * 100)}%</span>
+            )}
           </button>
         ))}
       </div>
 
-      {/* Plans grid */}
+      {/* Plans */}
       <div className="billing-grid">
-        {PLANS.map(plan => {
-          const cyclePrice = getCyclePrice(plan.monthlyPrice, billingCycle);
+        {PLANS.map((plan) => {
+          const monthlyPrice = planMonthlyPrice(plan);
+          const cyclePrice = getCyclePrice(monthlyPrice, billingCycle);
           const cycleMeta = BILLING_CYCLE_META[billingCycle];
           return (
-            <div
+            <PlanCard
               key={plan.id}
-              className={`plan-card ${plan.popular && !isCurrent(plan.id) ? 'popular' : ''} ${isCurrent(plan.id) ? 'current' : ''}`}
-            >
-              {isCurrent(plan.id) && <div className="plan-badge current-badge">Current Plan</div>}
-              {plan.popular && !isCurrent(plan.id) && <div className="plan-badge">Most Popular</div>}
-              {pendingPlan === plan.id && <div className="plan-badge plan-badge-pending">Pending Confirmation</div>}
-
-              <div className="plan-name">{plan.name}</div>
-              <div className="plan-description">{plan.description}</div>
-
-              <div className="plan-price">
-                {plan.monthlyPrice === 0 ? (
-                  <>
-                    <span className="plan-price-amount">₹0</span>
-                    <span className="plan-price-period">forever</span>
-                  </>
-                ) : (
-                  <div className="flex flex-col">
-                    <div className="flex items-end gap-1">
-                      <span className="plan-price-currency">₹</span>
-                      <span className="plan-price-amount">{cyclePrice}</span>
-                      <span className="plan-price-period">{cycleMeta.periodLabel}</span>
-                    </div>
-                    <span className="billing-v6-price-note">{cycleMeta.billedEvery}</span>
-                    {billingCycle !== 'monthly' && cycleMeta.discount > 0 && <span className="billing-v6-savings-note">Save {Math.round(cycleMeta.discount * 100)}% vs monthly</span>}
-                  </div>
-                )}
-              </div>
-
-              <div className="billing-v6-highlight-list">
-                <div className="billing-v6-highlight-item primary">
-                  <Zap size={13} />
-                  <span>{plan.highlight.rules}</span>
-                </div>
-                <div className="billing-v6-highlight-item">
-                  <MessageSquare size={13} />
-                  <span>{plan.highlight.dms}</span>
-                </div>
-                <div className="billing-v6-highlight-item">
-                  <Users size={13} />
-                  <span>{plan.highlight.contacts}</span>
-                </div>
-              </div>
-
-              <div className="plan-divider" />
-
-              <ul className="plan-features">
-                {plan.features.map(f => (
-                  <li key={f} className="plan-feature">
-                    <div className="plan-feature-check"><Check size={10} /></div>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-
-              {isCurrent(plan.id) ? (
-                <button disabled className="billing-v6-plan-btn disabled">
-                  Current Plan
-                </button>
-              ) : isUpgrade(plan.id) ? (
-                <button
-                  onClick={() => handleUpgrade(plan)}
-                  disabled={!!upgrading || checkoutOpen || !planStatus || planStatus.is_checkout_pending}
-                  className="billing-v6-plan-btn primary"
-                >
-                  {upgrading === plan.id ? (
-                    <><svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>Redirecting...</>
-                  ) : planStatus?.is_checkout_pending ? 'Checkout Pending' : `Upgrade to ${plan.name} (${cycleMeta.label})`}
-                </button>
-              ) : (
-                <button
-                  onClick={handleManagePortal}
-                  className="billing-v6-plan-btn secondary"
-                >
-                  Manage in Portal
-                </button>
-              )}
-            </div>
+              plan={{
+                id: plan.id,
+                name: plan.name,
+                priceInr: monthlyPrice,
+                description: plan.description,
+                dmLimit: plan.highlight.dms,
+                ruleLimit: plan.highlight.rules,
+                features: planFeatures(plan),
+                popular: plan.popular,
+              }}
+              contactsLimit={plan.highlight.contacts}
+              cyclePrice={cyclePrice}
+              periodLabel={cycleMeta.periodLabel}
+              billedEvery={monthlyPrice > 0 ? cycleMeta.billedEvery : undefined}
+              savingsNote={
+                billingCycle !== 'monthly' && cycleMeta.discount > 0 && monthlyPrice > 0
+                  ? `Save ${Math.round(cycleMeta.discount * 100)}% vs monthly`
+                  : undefined
+              }
+              isCurrent={isCurrent(plan.id)}
+              isUpgrade={isUpgrade(plan.id)}
+              upgrading={upgrading === plan.id}
+              pending={pendingPlan === plan.id}
+              checkoutPending={Boolean(planStatus?.is_checkout_pending) || checkoutOpen || Boolean(upgrading)}
+              planUnknown={!planStatus}
+              unknownLabel={loading ? 'Loading your plan…' : 'Plan unavailable'}
+              onUpgrade={() => handleUpgrade(plan)}
+              onManage={handleManagePortal}
+            />
           );
         })}
       </div>
 
-      <div className="billing-v6-common">
-        <p className="title">All plans include</p>
-        <div className="billing-v6-common-grid">
+      <section className="glass billing-common-card" aria-label="Included in every plan">
+        <h2 className="billing-section-title">Every plan includes</h2>
+        <div className="billing-common-grid">
           {[
-            '24-hour messaging window compliance',
-            '200 messages/hour rate limiting',
-            'Meta webhook integration',
+            'Replies inside Meta’s 24-hour messaging window',
+            'Safe sending limits that protect your account',
+            'Instant comment & DM detection via Meta',
             'Real-time analytics',
-          ].map(f => (
-            <div key={f} className="billing-v6-common-item">
-              <Check size={12} />
-              {f}
+          ].map((feature) => (
+            <div key={feature} className="billing-common-item">
+              <Check size={14} aria-hidden="true" />
+              {feature}
             </div>
           ))}
         </div>
-      </div>
+        <div className="billing-invoices-row">
+          <p>
+            <ReceiptText size={15} aria-hidden="true" />
+            Invoices, payment history, downgrades and cancellation live in the secure billing portal.
+          </p>
+          <button type="button" onClick={handleManagePortal} disabled={portalLoading} className="ghost-btn billing-manage-btn">
+            {portalLoading
+              ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+              : <ExternalLink size={14} aria-hidden="true" />}
+            Open billing portal
+          </button>
+        </div>
+      </section>
     </div>
   );
 };

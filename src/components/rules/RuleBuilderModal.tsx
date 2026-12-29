@@ -2,14 +2,14 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   AlertCircle, ArrowLeft, Check, X, RefreshCw, Lock,
   Smartphone, Zap, MessageSquare, ArrowRight, Eye, EyeOff,
-  Plus, Trash2, ExternalLink
+  Plus, Trash2, ExternalLink, Languages
 } from 'lucide-react';
 import { createRule, getInstagramMedia, updateRule } from '../../lib/api';
 import type { InstagramMediaItem, Rule, RuleCreatePayload, TriggerType, RuleButton } from '../../lib/types';
 import { Modal } from '../ui/Modal';
 import { useAuth } from '../../App';
 import '../../styles/rules.css';
-import '../../styles/auth.css';
+import { fetchPlanFlags, saveRuleWithMultilingual } from '../automations/featureApi';
 
 export type RuleSeed = Partial<RuleCreatePayload> & { name?: string };
 
@@ -23,10 +23,10 @@ interface RuleBuilderModalProps {
 }
 
 const TRIGGER_OPTIONS: { value: TriggerType; label: string; desc: string; icon: React.ReactNode }[] = [
-  { value: 'keyword',       label: 'Keyword Match',   desc: 'Trigger when a DM contains specific keywords', icon: <MessageSquare size={16}/> },
-  { value: 'story_mention', label: 'Story Reply',     desc: 'Trigger when someone replies to or mentions your story', icon: <Zap size={16}/> },
-  { value: 'comment',       label: 'Comment Reply',   desc: 'Trigger when someone comments on your post',   icon: <MessageSquare size={16}/> },
-  { value: 'new_dm',        label: 'New DM Received', desc: 'Trigger on every new incoming DM',             icon: <MessageSquare size={16}/> },
+  { value: 'keyword',       label: 'Keyword in DM',   desc: 'Someone DMs a word like “price” and gets your reply', icon: <MessageSquare size={16}/> },
+  { value: 'story_mention', label: 'Story Reply',     desc: 'Someone replies to or mentions your story', icon: <Zap size={16}/> },
+  { value: 'comment',       label: 'Comment on Post', desc: 'Someone comments on your post or reel, then gets a DM',   icon: <MessageSquare size={16}/> },
+  { value: 'new_dm',        label: 'Any New DM',      desc: 'Every new DM gets an instant first reply',             icon: <MessageSquare size={16}/> },
 ];
 
 const COMMENT_TARGET_OPTIONS = [
@@ -137,6 +137,17 @@ function getErrorText(err: unknown): string {
   try { return JSON.stringify(err); } catch { return 'Failed to create rule'; }
 }
 
+// ── Step heading ──────────────────────────────────────────────────
+const RbStepHeading: React.FC<{ step: number; title: string; desc: string }> = ({ step, title, desc }) => (
+  <div className="rb-step-heading">
+    <span className="rb-step-number" aria-hidden="true">{step}</span>
+    <div>
+      <h3 className="rb-step-title">{title}</h3>
+      <p className="rb-step-desc">{desc}</p>
+    </div>
+  </div>
+);
+
 // ── Phone Preview ────────────────────────────────────────────────
 const PhonePreview: React.FC<{
   triggerType: TriggerType | null;
@@ -176,8 +187,8 @@ const PhonePreview: React.FC<{
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-      <div style={{ display:'flex',alignItems:'center',gap:6,padding:'5px 12px',background:'linear-gradient(135deg,rgba(124,58,237,0.1),rgba(219,39,119,0.05))',border:'1px solid rgba(124,58,237,0.2)',borderRadius:999,fontSize:'0.7rem',fontWeight:700,color:'var(--color-primary)',letterSpacing:'0.05em' }}>
-        <Smartphone size={11}/> LIVE SIMULATOR
+      <div className="rb-preview-badge">
+        <Smartphone size={11} aria-hidden="true"/> LIVE PREVIEW
       </div>
       <div style={{ width:250,background:'#0F172A',borderRadius:36,padding:'12px 10px',border:'4px solid #1E293B',boxShadow:'0 20px 50px -10px rgba(15,23,42,0.25), 0 0 0 1px rgba(15,23,42,0.1)' }}>
         <div style={{ width:56,height:5,background:'rgba(255,255,255,0.2)',borderRadius:3,margin:'0 auto 10px' }}/>
@@ -293,12 +304,12 @@ const PhonePreview: React.FC<{
           </div>
         </div>
       </div>
-      <div className="w-[250px] bg-slate-50 dark:bg-[#181824] border border-slate-200 dark:border-white/10 rounded-xl p-3.5 shadow-xs">
-        <div className="text-[10px] font-bold text-slate-500 dark:text-zinc-400 mb-2 uppercase tracking-wider">Variables preview as</div>
+      <div className="rb-preview-vars">
+        <div className="rb-preview-vars-title">Placeholders preview as</div>
         {Object.entries(PREVIEW_VALUES).map(([key,val])=>(
-          <div key={key} className="flex items-center justify-between mb-1.5 text-xs">
-            <code className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded font-mono font-semibold text-[11px]">{key}</code>
-            <span className="text-slate-600 dark:text-zinc-300 font-medium">→ "{val}"</span>
+          <div key={key} className="rb-preview-var-row">
+            <code>{key}</code>
+            <span>→ "{val}"</span>
           </div>
         ))}
       </div>
@@ -348,6 +359,8 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPreview, setShowPreview] = useState(false);
+  const [matchMode, setMatchMode] = useState<'standard' | 'multilingual'>('standard');
+  const [multilingualFlag, setMultilingualFlag] = useState(false);
 
   const rawPlan = String(user?.plan ?? 'free').toLowerCase();
   const plan = rawPlan.includes('pro') ? 'pro' : rawPlan.includes('starter') ? 'starter' : 'free';
@@ -356,6 +369,19 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const kwInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editing = Boolean(initialRule);
+  // Multilingual matching (backend PR #9): shown when the /plans flag is on
+  // for this user, or on Pro (same gating pattern as other Pro features).
+  // If the backend still rejects it, the save error is shown honestly.
+  const showMultilingual = multilingualFlag || isPro || matchMode === 'multilingual';
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetchPlanFlags(plan).then((flags) => {
+      if (!cancelled) setMultilingualFlag(flags.multilingualMatching);
+    });
+    return () => { cancelled = true; };
+  }, [open, plan]);
 
   useEffect(() => {
     if (!open) return;
@@ -387,6 +413,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
         setDmAttachmentUrl(seed.dm_attachment_url || '');
         setDmAttachmentType((seed.dm_attachment_type as 'image' | 'video') || 'image');
         setShowAttachmentInput(Boolean(seed.dm_attachment_url));
+        setMatchMode(seed.match_mode === 'multilingual' || seed.match_mode === 'hinglish' ? 'multilingual' : 'standard');
         setKeywords(Array.isArray(seed.keywords) ? seed.keywords : []);
         setKwInput('');
         setTemplate(seed.response_template || '');
@@ -414,6 +441,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
       setDmAttachmentUrl('');
       setDmAttachmentType('image');
       setShowAttachmentInput(false);
+      setMatchMode('standard');
       setKeywords([]);
       setKwInput('');
       setTemplate('');
@@ -442,6 +470,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     setDmAttachmentUrl(initialRule.dm_attachment_url || '');
     setDmAttachmentType((initialRule.dm_attachment_type as 'image' | 'video') || 'image');
     setShowAttachmentInput(Boolean(initialRule.dm_attachment_url));
+    setMatchMode(initialRule.match_mode === 'multilingual' || initialRule.match_mode === 'hinglish' ? 'multilingual' : 'standard');
     setKeywords(Array.isArray(initialRule.keywords) ? initialRule.keywords : []);
     setKwInput('');
     setTemplate(initialRule.response_template || '');
@@ -468,7 +497,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     setReplyDelaySeconds(0);
     setAskFollowBeforeDm(false);
     setDmAttachmentUrl('');setDmAttachmentType('image');setShowAttachmentInput(false);
-    setKeywords([]);setKwInput('');setTemplate('');setError('');setShowPreview(false);
+    setKeywords([]);setKwInput('');setTemplate('');setError('');setShowPreview(false);setMatchMode('standard');
     setMediaError(null);setMediaSource(null);
   };
 
@@ -563,7 +592,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
   const lockBadge = (unlocked: boolean, tier: string) => {
     if (unlocked) return null;
-    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 999, background: '#E2E8F0', color: '#334155', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}><Lock size={9} />{tier}</span>;
+    return <span className="rb-lock-badge"><Lock size={9} aria-hidden="true" />{tier}</span>;
   };
 
   const canSubmit = (): boolean => {
@@ -633,7 +662,15 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
       dm_attachment_type:(isPro&&showAttachmentInput&&dmAttachmentUrl.trim())?dmAttachmentType:undefined,
     };
     try {
-      if (editing && initialRule) {
+      if (matchMode === 'multilingual') {
+        // lib/api.ts does not forward match_mode yet; this sends the same
+        // payload plus match_mode and surfaces any backend rejection.
+        const rule = await saveRuleWithMultilingual(
+          editing && initialRule ? initialRule.id : null,
+          payload,
+        );
+        if (editing) onUpdated?.(rule); else onCreated(rule);
+      } else if (editing && initialRule) {
         const rule = await updateRule(initialRule.id, payload);
         onUpdated?.(rule);
       } else {
@@ -656,28 +693,28 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
       {/* STEP 1 */}
       {step==='choose'&&(
-        <div style={{ padding:'4px 0' }}>
-          <p style={{ fontSize:'0.875rem',color:'var(--color-muted)',marginBottom:16 }}>Choose what event should trigger your automated DM:</p>
-          <div style={{ display:'flex',flexDirection:'column',gap:10 }}>
+        <div className="rb-root rb-choose">
+          <p className="rb-choose-intro">What should start this automation? Pick one — you can change it later.</p>
+          <div className="rb-trigger-list">
             {TRIGGER_OPTIONS.map(opt=>(
               <button
                 key={opt.value}
                 type="button"
                 onClick={()=>{setTriggerType(opt.value);setStep('details');}}
-                className="group flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-white/5 hover:bg-indigo-50/70 dark:hover:bg-white/10 hover:border-indigo-400 dark:hover:border-indigo-500/40 text-left transition-all duration-200 cursor-pointer w-full"
+                className="glass glass-hover rb-trigger-option"
               >
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500/20 to-purple-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="rb-trigger-option-icon">
                   {opt.icon}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-display font-bold text-sm text-slate-900 dark:text-white mb-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                <div className="rb-trigger-option-copy">
+                  <div className="rb-trigger-option-title">
                     {opt.label}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-zinc-400">
+                  <div className="rb-trigger-option-desc">
                     {opt.desc}
                   </div>
                 </div>
-                <ArrowRight size={16} className="text-slate-400 dark:text-zinc-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowRight size={16} className="rb-trigger-option-arrow" aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -686,7 +723,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
       {/* STEP 2 */}
       {step==='details'&&(
-        <div>
+        <div className="rb-root">
           {/* Mobile preview toggle */}
           <div className="rb-preview-toggle-wrap">
             <button type="button" className="rb-preview-toggle-btn" onClick={()=>setShowPreview(p=>!p)}>
@@ -718,27 +755,26 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
           <div className="rb-layout">
             {/* Form */}
             <div className="rb-form-col">
-              <button type="button" onClick={()=>setStep('choose')}
-                style={{ display:'inline-flex',alignItems:'center',gap:6,fontSize:'0.875rem',fontWeight:600,color:'var(--color-muted)',background:'none',border:'none',cursor:'pointer',padding:'0 0 16px 0',transition:'color 150ms' }}
-                onMouseEnter={e=>(e.currentTarget as HTMLElement).style.color='var(--color-primary)'}
-                onMouseLeave={e=>(e.currentTarget as HTMLElement).style.color='var(--color-muted)'}>
-                <ArrowLeft size={15}/> Change trigger type
+              <button type="button" onClick={()=>setStep('choose')} className="rb-back-btn">
+                <ArrowLeft size={15} aria-hidden="true"/> Change trigger
               </button>
 
-              <div style={{ display:'inline-flex',alignItems:'center',gap:7,padding:'6px 14px',background:'linear-gradient(135deg,rgba(124,58,237,0.1),rgba(219,39,119,0.05))',border:'1px solid rgba(124,58,237,0.2)',borderRadius:999,fontSize:'0.8rem',fontWeight:700,color:'var(--color-primary)',marginBottom:20 }}>
-                <Zap size={13}/>{TRIGGER_OPTIONS.find(t=>t.value===triggerType)?.label}
+              <div className="chip chip-active rb-trigger-pill">
+                <Zap size={13} aria-hidden="true"/>{TRIGGER_OPTIONS.find(t=>t.value===triggerType)?.label}
               </div>
 
+              <RbStepHeading step={1} title="When should this run?" desc="Name your flow and pick the keyword — the word people type to start it." />
+
               {/* Rule Name */}
-              <div className="rb-field-shell" style={{ marginBottom:18 }}>
-                <label className="form-label">Rule Name</label>
-                <input type="text" className="form-input" placeholder="e.g. Reply to pricing inquiries" value={name} onChange={e=>setName(e.target.value)}/>
+              <div className="rb-field-shell">
+                <label className="label-text rb-label" htmlFor="rb-rule-name">Name this flow</label>
+                <input id="rb-rule-name" type="text" className="input-glass rb-input" placeholder="e.g. Reply to pricing inquiries" value={name} onChange={e=>setName(e.target.value)}/>
               </div>
 
               {/* Keywords */}
               {triggerType==='keyword'&&(
-                <div className="rb-field-shell" style={{ marginBottom:18 }}>
-                  <label className="form-label">Keywords <span style={{ fontWeight:400,color:'var(--color-muted)',marginLeft:8,fontSize:'0.75rem' }}>Type and tap Add or press Enter/comma</span></label>
+                <div className="rb-field-shell">
+                  <label className="label-text rb-label">Keywords <span className="rb-label-hint">Words that start this flow. Type one and tap Add, or press Enter.</span></label>
                   <div className="keywords-input-wrapper">
                     <div className="keywords-container" onClick={()=>kwInputRef.current?.focus()}>
                       {keywords.map(kw=>(
@@ -780,8 +816,8 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
               {/* Comment config */}
               {triggerType==='comment'&&(
-                <div className="rb-field-shell" style={{ marginBottom:18 }}>
-                  <label className="form-label">Post Target</label>
+                <div className="rb-field-shell">
+                  <label className="label-text rb-label">Which posts?</label>
                   <div style={{ display:'flex',flexDirection:'column',gap:8,marginBottom:12 }}>
                     {COMMENT_TARGET_OPTIONS.map(opt=>(
                       <button key={opt.value} type="button" onClick={()=>setCommentTarget(opt.value)} className={`wizard-option ${commentTarget===opt.value?'active':''}`}>
@@ -800,12 +836,12 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       ) : (mediaError || mediaSource !== 'instagram' || mediaItems.length === 0) ? (
                         <div className="wizard-media-error-card">
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                            <AlertCircle size={18} style={{ color: '#DC2626', flexShrink: 0, marginTop: 2 }} />
+                            <AlertCircle size={18} className="rb-media-error-icon" aria-hidden="true" />
                             <div>
-                              <p style={{ fontWeight: 600, fontSize: '0.85rem', color: '#991B1B', margin: 0, lineHeight: 1.4 }}>
+                              <p className="rb-media-error-title">
                                 {mediaError || "Couldn't load your Instagram posts. Reconnect your Instagram account or try again."}
                               </p>
-                              <p style={{ fontSize: '0.78rem', color: '#B91C1C', marginTop: 4, marginBottom: 0 }}>
+                              <p className="rb-media-error-sub">
                                 A verified Instagram connection is required to target a specific post.
                               </p>
                             </div>
@@ -876,7 +912,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                             );
                           })}
                           {mediaItems.filter(item=>commentFilter==='all'||item.media_type===commentFilter).length === 0 && (
-                            <div style={{ gridColumn: '1 / -1', padding: '16px', textAlign: 'center', color: 'var(--color-muted)', fontSize: '0.85rem' }}>
+                            <div className="rb-media-none">
                               No {commentFilter === 'all' ? 'posts or reels' : commentFilter + 's'} found.
                             </div>
                           )}
@@ -929,11 +965,51 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 </div>
               )}
 
+              {/* Multilingual matching (flag or Pro) */}
+              {showMultilingual && (triggerType==='keyword' || (triggerType==='comment' && !anyCommentKeyword)) && (
+                <div className="rb-field-shell rb-match-mode" role="radiogroup" aria-label="Keyword matching style">
+                  <p className="label-text rb-label">
+                    <Languages size={14} aria-hidden="true" /> How should keywords match?
+                  </p>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={matchMode==='standard'}
+                    onClick={()=>setMatchMode('standard')}
+                    className={`wizard-option ${matchMode==='standard'?'active':''}`}
+                  >
+                    <span className="wizard-option-radio"><span/></span>
+                    <div>
+                      <p className="wizard-option-title">Standard matching</p>
+                      <p className="wizard-option-desc">Only the exact keywords you added above.</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={matchMode==='multilingual'}
+                    onClick={()=>setMatchMode('multilingual')}
+                    className={`wizard-option ${matchMode==='multilingual'?'active':''}`}
+                  >
+                    <span className="wizard-option-radio"><span/></span>
+                    <div>
+                      <p className="wizard-option-title">Multilingual (Hinglish + Telugu/Tamil/Kannada/Malayalam)</p>
+                      <p className="wizard-option-desc">
+                        Matches comments like “link pampu” or “bhai link bhejo” too — in native
+                        script or Roman typing, the way your audience actually writes.
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              )}
+
+              <RbStepHeading step={2} title="Your DM message" desc="This is what they receive. Watch it update live in the phone preview." />
+
               {/* Response Template & Interactive DM Buttons */}
-              <div className="rb-field-shell rb-template-shell" style={{ marginBottom:16 }}>
-                <label className="form-label">Response Template</label>
+              <div className="rb-field-shell rb-template-shell">
+                <label className="label-text rb-label" htmlFor="rb-dm-template">DM message</label>
                 <div className="rb-var-chips">
-                  <span style={{ fontSize:'0.75rem',color:'var(--color-muted)',flexShrink:0 }}>Quick inserts</span>
+                  <span style={{ fontSize:'0.75rem',color:'var(--pgd-text2)',flexShrink:0 }}>Quick inserts</span>
                   {TEMPLATE_VARIABLES.map((variable)=>(
                     <button
                       key={variable.token}
@@ -946,35 +1022,35 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                     </button>
                   ))}
                 </div>
-                <p style={{ fontSize:'0.75rem', color:'var(--color-muted)', marginBottom: 8 }}>
+                <p style={{ fontSize:'0.75rem', color:'var(--pgd-text2)', marginBottom: 8 }}>
                   Tap a button to insert the full placeholder automatically.
                 </p>
-                <textarea ref={textareaRef} className="template-textarea" placeholder="Hi {{name}}! Thanks for reaching out. Here's what you need to know..." value={template} onChange={e=>setTemplate(e.target.value.slice(0, 1000))} rows={4} maxLength={1000}/>
-                <p style={{ fontSize:'0.75rem',color:'var(--color-muted)',textAlign:'right',marginTop:4 }}>{template.length} / 1000</p>
+                <textarea id="rb-dm-template" ref={textareaRef} className="input-glass template-textarea" placeholder="Hi {{name}}! Thanks for reaching out. Here's what you need to know..." value={template} onChange={e=>setTemplate(e.target.value.slice(0, 1000))} rows={4} maxLength={1000}/>
+                <p style={{ fontSize:'0.75rem',color:'var(--pgd-text2)',textAlign:'right',marginTop:4 }}>{template.length} / 1000</p>
 
                 {/* Interactive DM Buttons Builder */}
                 <div style={{ marginTop: 14, borderTop: '1px dashed rgba(226, 232, 240, 0.9)', paddingTop: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-text)' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--pgd-text1)' }}>
                         Interactive DM Buttons
                       </span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--color-muted)' }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--pgd-text2)' }}>
                         (Max 3 links)
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--color-muted)', fontWeight: 600 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', fontWeight: 600 }}>
                       {dmButtons.length}/3 buttons
                     </span>
                   </div>
-                  <p style={{ fontSize: '0.73rem', color: 'var(--color-muted)', marginBottom: 10 }}>
-                    Attach native clickable CTA buttons underneath your DM speech bubble in Instagram.
+                  <p style={{ fontSize: '0.73rem', color: 'var(--pgd-text2)', marginBottom: 10 }}>
+                    Add tappable link buttons under your DM — great for “Order now” or “See price”.
                   </p>
 
                   {dmButtons.map((btn, bIdx) => (
-                    <div key={bIdx} className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl p-3 mb-2">
+                    <div key={bIdx} className="rb-dm-button-card">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--color-primary)' }}>Button #{bIdx + 1}</span>
+                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--pgd-accent-text)' }}>Button #{bIdx + 1}</span>
                         <button
                           type="button"
                           onClick={() => setDmButtons(dmButtons.filter((_, i) => i !== bIdx))}
@@ -985,17 +1061,17 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                           <Trash2 size={13} />
                         </button>
                       </div>
-                      <div className="rb-button-fields" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <div className="rb-button-fields">
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">Button Title</label>
-                            <span style={{ fontSize: '0.65rem', color: btn.title.length >= 20 ? '#EF4444' : 'var(--color-muted)' }}>
+                            <label className="rb-mini-label">Button Title</label>
+                            <span style={{ fontSize: '0.65rem', color: btn.title.length >= 20 ? '#EF4444' : 'var(--pgd-text2)' }}>
                               {btn.title.length}/20
                             </span>
                           </div>
                           <input
                             type="text"
-                            className="form-input"
+                            className="input-glass rb-input"
                             placeholder="e.g. Claim Discount"
                             maxLength={20}
                             value={btn.title}
@@ -1004,16 +1080,16 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                               updated[bIdx] = { ...updated[bIdx], title: e.target.value.slice(0, 20) };
                               setDmButtons(updated);
                             }}
-                            style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+                            
                           />
                         </div>
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <label className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">Website URL (HTTPS)</label>
+                            <label className="rb-mini-label">Website URL (HTTPS)</label>
                           </div>
                           <input
                             type="url"
-                            className="form-input"
+                            className="input-glass rb-input"
                             placeholder="https://yourbrand.com/offer"
                             value={btn.url || ''}
                             onChange={(e) => {
@@ -1021,7 +1097,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                               updated[bIdx] = { ...updated[bIdx], url: e.target.value };
                               setDmButtons(updated);
                             }}
-                            style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+                            
                           />
                         </div>
                       </div>
@@ -1040,7 +1116,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                         gap: 6,
                         fontSize: '0.78rem',
                         fontWeight: 600,
-                        color: 'var(--color-primary)',
+                        color: 'var(--pgd-accent-text)',
                         background: 'rgba(124, 58, 237, 0.06)',
                         border: '1px dashed rgba(124, 58, 237, 0.3)',
                         borderRadius: 8,
@@ -1059,31 +1135,31 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
               {triggerType==='comment'&&(
                 <div className="rb-field-shell" style={{ marginBottom:14 }}>
                   <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Publicly reply to comments {lockBadge(isPro,'pro')}</span>
+                    <span className="wizard-toggle-label">Also reply publicly under the comment {lockBadge(isPro,'pro')}</span>
                     <button type="button" role="switch" aria-checked={publicCommentReplyEnabled} aria-label="Public comment reply" onClick={()=>isPro&&setPublicCommentReplyEnabled(p=>!p)} className={`wizard-switch ${publicCommentReplyEnabled?'on':''}`} disabled={!isPro}><span/></button>
                   </div>
                   {publicCommentReplyEnabled&&(
                     <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--pgd-text2)' }}>
                           Reply Variations (Anti-Spam Rotation Pool)
                         </span>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--color-muted)' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)' }}>
                           {publicCommentReplyTemplates.length}/5 variations
                         </span>
                       </div>
-                      <p style={{ fontSize: '0.73rem', color: 'var(--color-muted)', margin: 0 }}>
-                        PinGuru randomly rotates through these variations so every commenter gets a unique reply, avoiding Instagram automated spam blocks.
+                      <p style={{ fontSize: '0.73rem', color: 'var(--pgd-text2)', margin: 0 }}>
+                        PinGuru rotates through these versions so every commenter gets a slightly different reply — that keeps Instagram from flagging you as spam.
                       </p>
 
                       {publicCommentReplyTemplates.map((reply, idx) => (
                         <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-primary)', width: 22, textAlign: 'center' }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--pgd-accent-text)', width: 22, textAlign: 'center' }}>
                             #{idx + 1}
                           </span>
                           <input
                             type="text"
-                            className="form-input"
+                            className="input-glass rb-input"
                             placeholder="e.g. Sent you a DM! Check your requests 📩"
                             value={reply}
                             onChange={(e) => {
@@ -1091,7 +1167,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                               updated[idx] = e.target.value;
                               setPublicCommentReplyTemplates(updated);
                             }}
-                            style={{ flex: 1, padding: '7px 10px', fontSize: '0.82rem' }}
+                            style={{ flex: 1 }}
                           />
                           {publicCommentReplyTemplates.length > 1 && (
                             <button
@@ -1120,7 +1196,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                             gap: 6,
                             fontSize: '0.78rem',
                             fontWeight: 600,
-                            color: 'var(--color-primary)',
+                            color: 'var(--pgd-accent-text)',
                             background: 'rgba(124, 58, 237, 0.06)',
                             border: '1px dashed rgba(124, 58, 237, 0.3)',
                             borderRadius: 8,
@@ -1138,18 +1214,26 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 </div>
               )}
 
+              <RbStepHeading step={3} title="Options" desc="Optional extras. Everything here can stay off and the flow still works." />
+
               {/* Toggles */}
-              <div className="rb-field-shell" style={{ display:'flex',flexDirection:'column',gap:12,marginBottom:20 }}>
+              <div className="rb-field-shell rb-options-shell">
                 {/* Ask to follow */}
-                <div className="wizard-toggle-row compact">
-                  <span className="wizard-toggle-label">Ask to follow before DM {lockBadge(isStarterOrPro,'starter')}</span>
-                  <button type="button" onClick={()=>isStarterOrPro&&setAskFollowBeforeDm(p=>!p)} className={`wizard-switch ${askFollowBeforeDm?'on':''}`} disabled={!isStarterOrPro} role="switch" aria-checked={askFollowBeforeDm} aria-label="Ask to follow before DM"><span/></button>
+                <div>
+                  <div className="wizard-toggle-row compact">
+                    <span className="wizard-toggle-label">Ask to follow before sending the DM {lockBadge(isStarterOrPro,'starter')}</span>
+                    <button type="button" onClick={()=>isStarterOrPro&&setAskFollowBeforeDm(p=>!p)} className={`wizard-switch ${askFollowBeforeDm?'on':''}`} disabled={!isStarterOrPro} role="switch" aria-checked={askFollowBeforeDm} aria-label="Ask to follow before sending the DM"><span/></button>
+                  </div>
+                  <p className="help-text rb-toggle-help">
+                    People who don&apos;t follow you yet get a friendly “follow first” message,
+                    and your DM unlocks once they follow. Great for growing followers from reels.
+                  </p>
                 </div>
 
                 {/* In-DM Lead / Email Capture Toggle */}
                 <div style={{ borderTop: '1px solid rgba(226,232,240,0.8)', paddingTop: 10 }}>
                   <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Capture Email Address before sending link {lockBadge(isStarterOrPro,'starter')}</span>
+                    <span className="wizard-toggle-label">Collect email before sending your link {lockBadge(isStarterOrPro,'starter')}</span>
                     <button
                       type="button"
                       onClick={() => isStarterOrPro && setCaptureEmailEnabled(p => !p)}
@@ -1160,36 +1244,36 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       <span />
                     </button>
                   </div>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--color-muted)', marginTop: 3 }}>
-                    Automatically asks for the follower's email address in Instagram DM before delivering your download link or offer.
+                  <p style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', marginTop: 3 }}>
+                    PinGuru asks for their email inside the DM first, saves it to your Contacts, then sends your link or offer.
                   </p>
 
                   {captureEmailEnabled && isStarterOrPro && (
-                    <div className="mt-2.5 flex flex-col gap-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl p-3">
+                    <div className="rb-capture-fields">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                        <label className="rb-mini-label">
                           Email Capture Prompt
                         </label>
                         <input
                           type="text"
-                          className="form-input"
+                          className="input-glass rb-input"
                           placeholder="What's the best email address to send your link to? 📩"
                           value={emailCapturePrompt}
                           onChange={(e) => setEmailCapturePrompt(e.target.value)}
-                          style={{ fontSize: '0.8rem', padding: '7px 10px' }}
+                          
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1">
+                        <label className="rb-mini-label">
                           Thank You / Confirmation Message
                         </label>
                         <input
                           type="text"
-                          className="form-input"
+                          className="input-glass rb-input"
                           placeholder="Thanks! We've sent it to your email. 🎉"
                           value={emailCaptureSuccessMessage}
                           onChange={(e) => setEmailCaptureSuccessMessage(e.target.value)}
-                          style={{ fontSize: '0.8rem', padding: '7px 10px' }}
+                          
                         />
                       </div>
                     </div>
@@ -1199,8 +1283,8 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 {/* Reply Delay Selector */}
                 <div style={{ borderTop: '1px solid rgba(226,232,240,0.8)', paddingTop: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span className="wizard-toggle-label">Reply Delay (Anti-Spam Latency)</span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-primary)' }}>
+                    <span className="wizard-toggle-label">Wait before replying</span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--pgd-accent-text)' }}>
                       {replyDelaySeconds === 0 ? '0s (Instant)' : `${replyDelaySeconds}s delay`}
                     </span>
                   </div>
@@ -1217,25 +1301,21 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                         type="button"
                         aria-pressed={replyDelaySeconds === opt.sec}
                         onClick={() => setReplyDelaySeconds(opt.sec)}
-                        className={`flex-1 min-w-[92px] min-h-[44px] py-2 px-2 rounded-lg text-xs whitespace-nowrap transition-all cursor-pointer ${
-                          replyDelaySeconds === opt.sec
-                            ? 'bg-indigo-500/10 border-1.5 border-indigo-500 text-indigo-600 dark:text-indigo-400 font-bold'
-                            : 'bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white font-medium'
-                        }`}
+                        className={`chip rb-delay-btn ${replyDelaySeconds === opt.sec ? 'chip-active' : ''}`}
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--color-muted)', marginTop: 6 }}>
-                    Prevents Instagram automated spam blocks by simulating natural human response latency.
+                  <p style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', marginTop: 6 }}>
+                    A short, human-like pause keeps Instagram from treating instant replies as spam.
                   </p>
                 </div>
 
                 {/* Media Attachment */}
                 <div style={{ borderTop: '1px solid rgba(226,232,240,0.8)', paddingTop: 10 }}>
                   <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Media Attachment {lockBadge(isPro,'pro')}</span>
+                    <span className="wizard-toggle-label">Attach an image to the DM {lockBadge(isPro,'pro')}</span>
                     <button
                       type="button"
                       onClick={() => isPro && setShowAttachmentInput(p => !p)}
@@ -1250,15 +1330,15 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                   {showAttachmentInput && isPro && (
                     <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                       <div>
-                        <label className="form-label" style={{ marginBottom: 6, fontSize: '0.78rem' }}>Image URL</label>
+                        <label className="label-text rb-label" style={{ marginBottom: 6, fontSize: '0.78rem' }}>Image URL</label>
                         <input
                           type="url"
-                          className="form-input"
+                          className="input-glass rb-input"
                           placeholder="https://example.com/assets/image.jpg"
                           value={dmAttachmentUrl}
                           onChange={(e) => setDmAttachmentUrl(e.target.value)}
                         />
-                        <p style={{ fontSize: '0.72rem', color: 'var(--color-muted)', marginTop: 4 }}>
+                        <p style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', marginTop: 4 }}>
                           Direct HTTPS image link attached to the automated DM. Meta's Instagram API only supports image attachments for comment replies.
                         </p>
                       </div>
@@ -1269,52 +1349,24 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
               <div className={`rb-guide-shell rb-guide-${currentGuide.theme}`} style={{ marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <div style={{ width: 34, height: 34, borderRadius: 12, background: 'linear-gradient(135deg, rgba(124,58,237,0.1), rgba(219,39,119,0.08))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 12, background: 'linear-gradient(135deg, rgba(124,58,237,0.1), rgba(219,39,119,0.08))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pgd-accent-text)' }}>
                     <Zap size={15} />
                   </div>
                   <div>
-                    <p style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem', color: 'var(--color-text)' }}>How this rule works</p>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--color-muted)' }}>{currentGuide.subtitle}</p>
+                    <p style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem', color: 'var(--pgd-text1)' }}>How this rule works</p>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--pgd-text2)' }}>{currentGuide.subtitle}</p>
                   </div>
                 </div>
-                <div className="rb-guide-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+                <div className="rb-guide-grid">
                   {currentGuide.cards.map((item) => (
-                    <div key={item.title} className="rb-guide-card rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#181822] p-3 shadow-2xs">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white mb-1">{item.title}</p>
-                      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">{item.desc}</p>
+                    <div key={item.title} className="rb-guide-card">
+                      <p className="rb-guide-card-title">{item.title}</p>
+                      <p className="rb-guide-card-desc">{item.desc}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {error&&(
-                <div style={{ display:'flex',alignItems:'flex-start',gap:10,padding:'12px 16px',background:'var(--color-danger-light)',border:'1px solid rgba(244,63,94,0.2)',borderRadius:12,marginBottom:16 }}>
-                  <AlertCircle size={15} style={{ color:'var(--color-danger)',flexShrink:0,marginTop:1 }}/>
-                  <p className="text-rose-800 dark:text-rose-200" style={{ fontSize:'0.875rem' }} role="alert">{error}</p>
-                </div>
-              )}
-
-              {!canSubmit() && missingRequirements().length > 0 && (
-                <p className="text-sm text-slate-600 dark:text-zinc-300 mb-3" role="status">
-                  To {editing ? 'save' : 'create'} this rule: {missingRequirements().join(', ')}.
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={loading || !canSubmit()}
-                className={`w-full py-3.5 px-4 rounded-xl font-display font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                  canSubmit()
-                    ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-pink-600 text-white shadow-[0_8px_20px_-4px_rgba(99,102,241,0.4)] hover:shadow-[0_12px_24px_-4px_rgba(124,58,237,0.5)] hover:-translate-y-0.5 active:translate-y-0'
-                    : 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-zinc-600 border border-slate-200 dark:border-white/10 cursor-not-allowed'
-                }`}
-              >
-                {loading ? (
-                  <><RefreshCw size={16} className="animate-spin"/> {editing ? 'Saving...' : 'Creating rule...'}</>
-                ) : (
-                  <><Check size={16}/> {editing ? 'Save & Publish' : 'Create Rule'}</>
-                )}
-              </button>
             </div>
 
             {/* Desktop preview */}
@@ -1334,6 +1386,33 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 publicCommentReplyTemplates={publicCommentReplyTemplates}
               />
             </div>
+          </div>
+          {/* Sticky save bar */}
+          <div className="glass-strong rb-save-bar">
+            {error&&(
+              <div className="rb-save-error">
+                <AlertCircle size={16} aria-hidden="true"/>
+                <p role="alert">{error}</p>
+              </div>
+            )}
+
+            {!canSubmit() && missingRequirements().length > 0 && (
+              <p className="rb-save-missing" role="status">
+                Almost there — to {editing ? 'save' : 'create'} this flow: {missingRequirements().join(', ')}.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={loading || !canSubmit()}
+              className={`neon-btn rb-submit-btn ${canSubmit() ? '' : 'is-disabled'}`}
+            >
+              {loading ? (
+                <><RefreshCw size={16} className="animate-spin"/> {editing ? 'Saving...' : 'Creating rule...'}</>
+              ) : (
+                <><Check size={16} aria-hidden="true"/> {editing ? 'Save changes' : 'Create automation'}</>
+              )}
+            </button>
           </div>
         </div>
       )}

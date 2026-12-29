@@ -24,7 +24,7 @@ const RETENTION = [
 
 const PrivacyPage: React.FC = () => (
   <LegalShell
-    icon={<Shield size={24} className="text-primary" />}
+    icon={<Shield size={24} />}
     title="Privacy Policy"
     lastUpdated={LAST_UPDATED}
     intro="This Privacy Policy explains what PinGuru collects, why, who processes it for us, how long we keep it, and the rights you have over it."

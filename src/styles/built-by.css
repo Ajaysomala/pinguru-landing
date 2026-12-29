@@ -1,71 +1,102 @@
+/* built-by.css — "Built by" credit card (glass-neon redesign).
+   Component: src/components/BuiltByCard.tsx (Agent A). */
+
 .built-by-card {
+  --built-text: var(--text-1, var(--color-text, #F5F7FF));
+  --built-text-2: var(--text-2, var(--color-text-secondary, #B8BEDD));
+  --built-border: var(--glass-border, var(--color-border, rgba(255, 255, 255, 0.12)));
+  --built-glass: var(--glass-bg, rgba(255, 255, 255, 0.055));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 20px;
-  margin: 48px 0 0;
-  padding: 20px 24px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
+  gap: 16px 22px;
+  margin: 44px 0 0;
+  padding: 24px 26px;
+  border-radius: 24px;
+  border: 1px solid var(--built-border);
+  background:
+    radial-gradient(420px 200px at 0% 0%, rgba(124, 58, 237, 0.2), transparent 62%),
+    radial-gradient(380px 190px at 100% 100%, rgba(6, 182, 212, 0.14), transparent 62%),
+    var(--built-glass);
+  box-shadow: 0 24px 60px rgba(2, 4, 20, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+[data-theme="light"] .built-by-card, .light .built-by-card {
+  --built-text: var(--text-1, #12142B);
+  --built-text-2: var(--text-2, #3E4468);
+  --built-border: var(--glass-border, rgba(80, 90, 180, 0.18));
+  --built-glass: var(--glass-bg, rgba(255, 255, 255, 0.66));
+  box-shadow: 0 24px 50px rgba(80, 70, 200, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 .built-by-avatar {
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--gradient-brand, linear-gradient(135deg, #7C3AED, #DB2777));
-  color: #fff;
-  font-weight: 800;
+  background: linear-gradient(135deg, #7C3AED, #EC4899 60%, #06B6D4);
+  color: #FFFFFF;
+  font-weight: 850;
   font-size: 0.95rem;
+  box-shadow: 0 12px 28px rgba(124, 58, 237, 0.38);
 }
 
 .built-by-text { flex: 1 1 220px; min-width: 0; }
 
 .built-by-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: var(--color-text);
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 1.08rem;
+  font-weight: 850;
+  letter-spacing: -0.015em;
+  color: var(--built-text);
 }
 
 .built-by-bio {
-  margin: 4px 0 0;
-  font-size: 0.9rem;
-  color: var(--color-text-secondary, var(--color-muted));
+  margin: 5px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--built-text-2);
 }
 
-.built-by-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.built-by-links { display: flex; flex-wrap: wrap; gap: 9px; }
 
 .built-by-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border);
+  padding: 9px 17px;
+  border: 1px solid var(--built-border);
   border-radius: 999px;
-  color: var(--color-text);
-  font-size: 0.85rem;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--built-text);
+  font-size: 0.87rem;
+  font-weight: 700;
   text-decoration: none;
-  transition: background-color 150ms, border-color 150ms;
+  transition: transform 180ms ease, border-color 180ms ease;
 }
-
+[data-theme="light"] .built-by-link, .light .built-by-link {
+  background: rgba(255, 255, 255, 0.72);
+}
 .built-by-link:hover {
-  border-color: var(--color-primary);
-  background: var(--color-primary-light);
+  border-color: var(--neon-violet, #8B5CF6);
+  transform: translateY(-2px);
+  color: var(--built-text);
 }
-
 .built-by-link:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 3px solid var(--neon-cyan, #22D3EE);
   outline-offset: 2px;
 }
 
+@media (max-width: 560px) {
+  .built-by-card { padding: 22px 20px; }
+  .built-by-links, .built-by-link { flex: 1 1 auto; justify-content: center; }
+}
 @media (prefers-reduced-motion: reduce) {
   .built-by-link { transition: none; }
+  .built-by-link:hover { transform: none; }
 }

@@ -14,11 +14,11 @@ interface MobileDrawerProps {
 
 const navItems = [
   { label: 'Dashboard',  href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Automation', href: '/rules',      icon: Zap },
-  { label: 'Instagram',  href: '/connect',    icon: Camera },
+  { label: 'Automations', href: '/rules',      icon: Zap },
+  { label: 'Connect Instagram',  href: '/connect',    icon: Camera },
   { label: 'Contacts',   href: '/contacts',   icon: Users },
   { label: 'Analytics',  href: '/analytics',  icon: BarChart2 },
-  { label: 'Billing',    href: '/billing',    icon: CreditCard },
+  { label: 'Plan & Billing',    href: '/billing',    icon: CreditCard },
   { label: 'Settings',   href: '/settings',   icon: Settings },
   { label: 'Support',    href: '/support',    icon: LifeBuoy },
 ];
@@ -32,8 +32,13 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user 
   useEffect(() => {
     if (!open) return;
     const timeout = window.setTimeout(() => firstLinkRef.current?.focus(), 60);
-    return () => window.clearTimeout(timeout);
-  }, [open]);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
 
   return (
     <>
@@ -72,10 +77,10 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user 
             <div className="sidebar-avatar">{initial}</div>
             <div className="sidebar-user-info">
               <p className="sidebar-user-name">{displayName}</p>
-              <p className="sidebar-user-plan">{plan}</p>
+              <p className="sidebar-user-plan"><span className="chip chip-active !min-h-[26px] !px-2.5 !text-[11px]">{plan} plan</span></p>
             </div>
           </div>
-          <button type="button" onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }} className="sidebar-nav-item" aria-label="Sign out">
+          <button type="button" onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }} className="sidebar-nav-item !text-rose-600 dark:!text-rose-300" aria-label="Sign out">
             <LogOut size={16} />
             Sign out
           </button>
