@@ -9,7 +9,7 @@
 // /whatsapp/* endpoints answer 404/501 (frontend deployed before the
 // backend), callers hide the UI cleanly instead of showing errors.
 
-import { getPlans, getRules, refreshCsrfToken, UNAUTHORIZED_EVENT } from '../../lib/api';
+import { getCsrfToken, getPlans, getRules, isCsrfRejection, refreshCsrfToken, UNAUTHORIZED_EVENT } from '../../lib/api';
 import type {
   PlanFeatureFlags,
   Rule,
@@ -36,15 +36,6 @@ export class FeatureApiError extends Error {
 export function isFeatureUnavailable(err: unknown): boolean {
   const status = (err as { status?: number })?.status;
   return status === 404 || status === 501;
-}
-
-function readCookie(name: string): string {
-  if (typeof document === 'undefined') return '';
-  const found = document.cookie
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-  return found ? decodeURIComponent(found.slice(name.length + 1)) : '';
 }
 
 function errorMessage(data: unknown, fallback: string): string {
@@ -97,13 +88,21 @@ async function featureFetch(path: string, options: RequestInit = {}): Promise<un
 
   let sentToken = '';
   if (isStateChanging) {
-    sentToken = (await refreshCsrfToken().catch(() => '')) || readCookie('pg_csrf') || readCookie('pg_admin_csrf');
+    // Reuse the shared in-memory token; only fetch /auth/csrf when
+    // none is known yet (host-only cookie after a page reload), not
+    // before every request.
+    sentToken = getCsrfToken()
+      || (await refreshCsrfToken().catch(() => ''))
+      || getCsrfToken();
     if (sentToken) headers['X-CSRF-Token'] = sentToken;
   }
 
   let res = await send();
-  if (isStateChanging && res.status === 403) {
-    const retryToken = await refreshCsrfToken().catch(() => '');
+  if (isStateChanging && (await isCsrfRejection(res))) {
+    // Stale/missing token: refresh once, retry once. Other 403s
+    // (plan limits, origin) are final and must not replay the request.
+    await refreshCsrfToken().catch(() => '');
+    const retryToken = getCsrfToken();
     if (retryToken && retryToken !== sentToken) {
       headers['X-CSRF-Token'] = retryToken;
       res = await send();
