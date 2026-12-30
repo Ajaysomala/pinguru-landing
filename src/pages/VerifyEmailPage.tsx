@@ -1,10 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight, Check } from 'lucide-react';
+import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight, Check, Lock, Eye, EyeOff } from 'lucide-react';
 import { verifyEmailOtp, resendEmailOtp, getMe } from '../lib/api';
 import { useAuth } from '../App';
 import '../styles/auth.css';
 import { storage } from '../lib/storage';
+import {
+  getPendingRegistrationPassword,
+  clearPendingRegistrationPassword,
+} from '../lib/pendingRegistration';
 
 const VerifyEmailPage: React.FC = () => {
   const navigate      = useNavigate();
@@ -21,7 +25,20 @@ const VerifyEmailPage: React.FC = () => {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(OTP_TTL);
 
+  // The backend saves the account password at verification, so the
+  // verify request must carry it. Coming straight from registration it
+  // is in memory; after a refresh (or arriving here from sign-in) it is
+  // gone on purpose — we never store it in the browser — and the user
+  // enters it again below.
+  const [pendingPassword] = useState(() => getPendingRegistrationPassword(email));
+  const [enteredPassword, setEnteredPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const needsPasswordEntry = !pendingPassword;
+  const effectivePassword = pendingPassword || enteredPassword;
+  const passwordReady = effectivePassword.length >= 8;
+
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => { inputRefs.current[0]?.focus(); }, []);
 
@@ -70,9 +87,16 @@ const VerifyEmailPage: React.FC = () => {
 
   const handleVerify = async (code: string) => {
     if (code.length !== 6 || loading) return;
+    if (!passwordReady) {
+      // Keep the code they typed; only the password is missing.
+      setError('Please enter the password you want to use for this account (at least 8 characters), then tap Verify email.');
+      passwordRef.current?.focus();
+      return;
+    }
     setLoading(true); setError('');
     try {
-      await verifyEmailOtp(email, code);
+      await verifyEmailOtp(email, code, effectivePassword);
+      clearPendingRegistrationPassword();
       setSuccess('Email verified! Setting up your workspace...');
       storage.remove('pg_verify_email');
 
@@ -140,8 +164,10 @@ const VerifyEmailPage: React.FC = () => {
         </p>
         <p className="pgc-otp-email">{email}</p>
         <p className="help-text" style={{ marginTop: -12, marginBottom: 20 }}>
-          Type the code below — it verifies itself when all 6 digits are in.
-          Can't find it? Check your spam or promotions folder.
+          {needsPasswordEntry
+            ? 'Type the code below and enter your password, then tap Verify email.'
+            : 'Type the code below — it verifies itself when all 6 digits are in.'}
+          {' '}Can't find it? Check your spam or promotions folder.
         </p>
 
         {error && (
@@ -189,10 +215,52 @@ const VerifyEmailPage: React.FC = () => {
           </p>
         </div>
 
+        {needsPasswordEntry ? (
+          <div style={{ textAlign: 'left', marginBottom: 16 }}>
+            <label htmlFor="verify-password" className="label-text">Your password</label>
+            <div className="pgc-field">
+              <span className="pgc-field-icon" aria-hidden="true"><Lock size={17} /></span>
+              <input
+                ref={passwordRef}
+                type={showPassword ? 'text' : 'password'}
+                id="verify-password"
+                autoComplete="new-password"
+                value={enteredPassword}
+                onChange={(e) => setEnteredPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                aria-describedby="verify-password-help"
+                className="input-glass pgc-has-icon pgc-has-toggle"
+                disabled={loading}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="pgc-icon-btn"
+              >
+                {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+            <p id="verify-password-help" className="help-text">
+              For your security we don't save your password in this browser while
+              you verify. Enter the password you want to use for this account —
+              the one you chose when you signed up, if you already picked one.
+              It is set on your account when you verify.
+            </p>
+          </div>
+        ) : (
+          <p className="help-text" style={{ marginBottom: 16 }}>
+            The password you just chose will be set on your account when you
+            verify. It isn't saved in this browser, so if you refresh this
+            page we'll ask you to enter it again.
+          </p>
+        )}
+
         <button
           type="button"
           onClick={() => handleVerify(otp.join(''))}
-          disabled={loading || otp.some(d => !d)}
+          disabled={loading || otp.some(d => !d) || !passwordReady}
           className="neon-btn pgc-submit"
         >
           {loading ? (

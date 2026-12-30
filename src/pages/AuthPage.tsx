@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../App';
 import { loginUser, registerUser } from '../lib/api';
 import { storage } from '../lib/storage';
+import { setPendingRegistrationPassword, clearPendingRegistrationPassword } from '../lib/pendingRegistration';
 import '../styles/auth.css';
 
 interface AuthPageProps {
@@ -63,6 +64,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
     e.preventDefault();
     if (isLoading) return;
     setErrorMsg(null);
+    // Any password held from an earlier registration attempt in this tab
+    // is stale once the user goes through sign-in instead; if they are
+    // sent to verify, that screen asks them to enter it again.
+    clearPendingRegistrationPassword();
 
     setIsLoading(true);
     try {
@@ -104,9 +109,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
       return;
     }
 
+    clearPendingRegistrationPassword();
     setIsLoading(true);
     try {
-      await registerUser(regEmail, regPassword, regFirstName.trim(), regLastName.trim(), regCategory);
+      await registerUser(regEmail, regFirstName.trim(), regLastName.trim(), regCategory);
+      // Password stays in memory only (never web storage) and is sent
+      // with the OTP verification, where the backend saves it. If the
+      // page is refreshed before verifying, the verify screen asks for
+      // it again instead of reading it back from storage.
+      setPendingRegistrationPassword(regEmail, regPassword);
       storage.set('pg_verify_email', regEmail);
       navigate(`/verify?email=${encodeURIComponent(regEmail)}`);
     } catch (err: unknown) {
@@ -335,7 +346,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                   />
                 </div>
                 <p id="reg-email-help" className="help-text">
-                  We will email you a 6-digit code to verify this address.
+                  We will email you a 6-digit code to verify this address. Your password is saved only after you verify.
                 </p>
               </div>
 

@@ -369,7 +369,8 @@ export const RulesPage: React.FC = () => {
             const conversionRate = rule.analytics?.conversion_rate !== undefined
               ? rule.analytics.conversion_rate
               : (triggers > 0 ? Math.round(((emailsCaptured || followsUnlocked || dmsSent) / triggers) * 100) : 0);
-            const isMultilingual = rule.match_mode === 'multilingual' || rule.match_mode === 'hinglish';
+            const isMultilingual = rule.match_mode === 'multilingual';
+            const isHinglish = rule.match_mode === 'hinglish';
 
             return (
               <article
@@ -424,15 +425,16 @@ export const RulesPage: React.FC = () => {
                 </div>
 
                 {(isMultilingual
+                  || isHinglish
                   || Boolean(rule.dm_buttons?.length)
                   || Boolean(rule.capture_email_enabled)
                   || Boolean(rule.ask_follow_before_dm)
                   || Boolean(rule.reply_delay_seconds)
                   || Boolean(rule.public_comment_reply_templates && rule.public_comment_reply_templates.length > 1)) && (
                   <div className="rule-flow-tags">
-                    {isMultilingual && (
+                    {(isMultilingual || isHinglish) && (
                       <span className="chip rule-tag">
-                        <Languages size={12} aria-hidden="true" /> Multilingual matching
+                        <Languages size={12} aria-hidden="true" /> {isMultilingual ? 'Multilingual matching' : 'Hinglish matching'}
                       </span>
                     )}
                     {rule.dm_buttons && rule.dm_buttons.length > 0 && (

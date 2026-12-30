@@ -36,6 +36,7 @@ type BackendRule = {
   email_capture_success_message?: string;
   reply_delay_seconds?: number;
   ask_follow_before_dm?: boolean;
+  match_mode?: string;
   analytics?: {
     triggers: number;
     dms_sent: number;
@@ -90,6 +91,13 @@ function mapRule(input: BackendRule): Rule {
     email_capture_success_message: rule.email_capture_success_message,
     reply_delay_seconds: typeof rule.reply_delay_seconds === 'number' ? rule.reply_delay_seconds : 0,
     ask_follow_before_dm: rule.ask_follow_before_dm,
+    // Preserve the backend match mode so editing a Hinglish/multilingual
+    // rule does not silently present (or save) it as standard matching.
+    match_mode: rule.match_mode === 'hinglish' || rule.match_mode === 'multilingual'
+      ? rule.match_mode
+      : rule.match_mode
+        ? 'standard'
+        : undefined,
     is_active: Boolean(rule.is_active),
     created_at: rule.created_at ?? new Date().toISOString(),
     dm_count: rule.sent_count,
@@ -300,14 +308,16 @@ export const login = loginUser;
 
 export async function registerUser(
   email: string,
-  password: string,
   firstName: string = '',
   lastName: string = '',
   businessCategory: string = '',
 ) {
+  // The password is intentionally not sent here: the backend only saves
+  // it when the email OTP is verified (see verifyEmailOtp), so a pending
+  // account can never carry a password planted before verification.
   const res = await authFetch('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email, password, first_name: firstName, last_name: lastName, business_category: businessCategory }),
+    body: JSON.stringify({ email, first_name: firstName, last_name: lastName, business_category: businessCategory }),
   });
   const data = await readJson(res);
   if (!res.ok) throw createApiRequestError(res.status, data, 'Registration failed');
@@ -315,8 +325,10 @@ export async function registerUser(
 
 export const register = registerUser;
 
-export async function verifyEmailOtp(email: string, otp: string) {
-  const res = await authFetch('/auth/verify-email', { method: 'POST', body: JSON.stringify({ email, otp }) });
+export async function verifyEmailOtp(email: string, otp: string, password: string) {
+  // Customer endpoint only. The backend requires the password here and
+  // saves it at verification; verifying without one is rejected.
+  const res = await authFetch('/auth/verify-email', { method: 'POST', body: JSON.stringify({ email, otp, password }) });
   const data = await readJson(res);
   if (!res.ok) throw createApiRequestError(res.status, rateLimitAwareMessage(res, data, 'OTP verification failed'), 'OTP verification failed');
   captureCsrfToken(data);
