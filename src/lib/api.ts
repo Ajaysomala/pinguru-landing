@@ -158,10 +158,15 @@ function createApiRequestError(status: number, detail: unknown, fallback: string
 }
 
 // ── CSRF ──────────────────────────────────────────────────────────────────────
-// The backend returns `csrf_token` from login, verify-email, the Google callback
-// and GET /auth/csrf. In production the CSRF cookie lives on the API host and is
-// not readable from JS, so the token is kept in memory (never in storage).
-// Older backends without /auth/csrf fall back to the readable pg_csrf cookie.
+// Coordinated with backend salvage PR 4 (CSRF + trusted client IP): the
+// backend returns `csrf_token` from login, verify-email, the Google
+// callback, sandbox test-login and GET /auth/csrf. Once the backend's
+// LEGACY_SHARED_COOKIES flag is off, the CSRF cookie is __Host-
+// host-only on the API host and not readable from JS, so the token is
+// kept in memory (never in storage) and sent as X-CSRF-Token. While
+// the flag is still on (rollout), the readable shared pg_csrf cookie
+// is the fallback. Deploy order: backend with the flag on -> this
+// frontend -> flag off. See backend docs/CSRF_TRUSTED_IP_ROLLOUT.md.
 
 let csrfToken = '';
 let csrfRefresh: Promise<string> | null = null;
@@ -175,7 +180,29 @@ function captureCsrfToken(data: unknown): void {
 }
 
 function currentCsrfToken(): string {
-  return csrfToken || readCookie('pg_csrf') || readCookie('pg_admin_csrf');
+  // User routes only: the admin CSRF cookie must never be sent here
+  // (the backend checks the route-relevant cookie), so no admin
+  // fallback. Legacy mode: pg_csrf is readable on the shared domain.
+  return csrfToken || readCookie('pg_csrf');
+}
+
+/** Current in-memory/legacy-cookie CSRF token, '' when none is known. */
+export function getCsrfToken(): string {
+  return currentCsrfToken();
+}
+
+/** True only for the backend's double-submit rejection, not any 403. */
+export async function isCsrfRejection(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  try {
+    const data = await res.clone().json().catch(() => null);
+    return Boolean(
+      data && typeof data === 'object'
+      && (data as Record<string, unknown>).detail === 'Invalid CSRF token',
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Fetch a fresh CSRF token. Resolves to '' when unsupported (404) or offline. */
@@ -184,7 +211,13 @@ export function refreshCsrfToken(): Promise<string> {
     csrfRefresh = (async () => {
       try {
         const res = await fetch(`${API}/auth/csrf`, { credentials: 'include', signal: timeoutSignal() });
-        if (!res.ok) return '';
+        if (!res.ok) {
+          // Session gone (logout elsewhere, LEGACY_SHARED_COOKIES flip):
+          // drop the stale token so callers do not keep sending it.
+          // Transient failures keep it; the retry logic compares values.
+          if (res.status === 401 || res.status === 403) csrfToken = '';
+          return '';
+        }
         captureCsrfToken(await res.json().catch(() => null));
         return csrfToken;
       } catch {
@@ -208,6 +241,8 @@ export function refreshCsrfToken(): Promise<string> {
 export const UNAUTHORIZED_EVENT = 'pg:unauthorized';
 const REQUEST_TIMEOUT_MS = 10000;
 const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-otp', '/auth/forgot-password', '/auth/csrf', '/auth/me', '/auth/logout'];
+// Mirrors the backend's pre-auth + logout CSRF exemptions.
+const CSRF_EXEMPT_PATHS = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-otp', '/auth/forgot-password', '/auth/google/callback', '/auth/logout', '/sandbox/test-login'];
 let unauthorizedDispatchedAt = 0;
 
 function timeoutSignal(callerSignal?: AbortSignal | null): AbortSignal {
@@ -266,15 +301,28 @@ async function authFetch(path: string, options: AuthFetchOptions = {}): Promise<
 
   if (!isStateChanging) return send();
 
+  // Pre-auth + logout routes are CSRF-exempt on the backend; never
+  // pre-fetch or retry for them (a 403 there is a real answer, e.g.
+  // deactivated account, and /auth/csrf would 401 while signed out).
+  const csrfExempt = CSRF_EXEMPT_PATHS.some((p) => path.startsWith(p));
+
   // Don't race a token refresh that is already in flight (e.g. app startup).
   if (csrfRefresh) await csrfRefresh;
-  const sentToken = currentCsrfToken();
+  let sentToken = currentCsrfToken();
+  if (!sentToken && !csrfExempt) {
+    // Page reload with a host-only cookie (or startup refresh failed):
+    // fetch the token before the first attempt instead of burning a
+    // guaranteed 403 + retry on every first state-changing request.
+    sentToken = (await refreshCsrfToken().catch(() => '')) || currentCsrfToken();
+  }
   if (sentToken) headers['X-CSRF-Token'] = sentToken;
 
   const res = await send();
-  if (res.status !== 403) return res;
+  if (csrfExempt || !(await isCsrfRejection(res))) return res;
 
-  // Token may be stale or missing: refresh once and retry once.
+  // Token was stale/missing: refresh once and retry once. Only a CSRF
+  // 403 retries — plan-limit/origin/deactivated 403s are final, and
+  // non-idempotent requests must not be replayed for them.
   await refreshCsrfToken();
   const retryToken = currentCsrfToken();
   if (!retryToken || retryToken === sentToken) return res;

@@ -2,11 +2,21 @@
 
 ## CSRF
 
-1. Login and confirm `pg_csrf` cookie exists.
+Coordinated with backend salvage PR 4. Rollout: backend deployed with
+`LEGACY_SHARED_COOKIES=true` -> this frontend live everywhere ->
+backend flag set to `false` (cookies become `__Host-` host-only on the
+API host; everyone signs in once more). Full guide in the backend
+repo: `docs/CSRF_TRUSTED_IP_ROLLOUT.md`.
+
+1. Login; the response carries `csrf_token` and the app sends it as
+   `X-CSRF-Token` on state-changing requests (in memory only, never
+   storage). After a page reload it re-fetches `GET /auth/csrf`.
 2. Send state-changing API request without `X-CSRF-Token`.
-3. Expect `403 Invalid CSRF token`.
-4. Send same request with valid header from cookie.
+3. Expect `403 Invalid CSRF token`; the app refreshes the token and
+   retries once, only for this rejection (not other 403s).
+4. Send same request with the valid header.
 5. Expect success.
+6. Webhooks and Bearer-token calls need no CSRF token.
 
 ## Origin Validation
 
@@ -38,4 +48,6 @@
 
 1. Verify auth/admin cookies are `HttpOnly`.
 2. Verify `Secure` in production.
-3. Verify logout clears auth and CSRF cookies.
+3. With `LEGACY_SHARED_COOKIES=false`, verify `__Host-pg_token` /
+   `__Host-pg_csrf` are host-only: `Secure`, `Path=/`, no `Domain`.
+4. Verify logout clears auth and CSRF cookies (all variants).
