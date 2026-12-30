@@ -9,7 +9,7 @@ import type { InstagramMediaItem, Rule, RuleCreatePayload, TriggerType, RuleButt
 import { Modal } from '../ui/Modal';
 import { useAuth } from '../../App';
 import '../../styles/rules.css';
-import { fetchPlanFlags, saveRuleWithMultilingual } from '../automations/featureApi';
+import { fetchPlanFlags, saveRuleWithMatchMode } from '../automations/featureApi';
 
 export type RuleSeed = Partial<RuleCreatePayload> & { name?: string };
 
@@ -359,7 +359,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPreview, setShowPreview] = useState(false);
-  const [matchMode, setMatchMode] = useState<'standard' | 'multilingual'>('standard');
+  const [matchMode, setMatchMode] = useState<'standard' | 'hinglish' | 'multilingual'>('standard');
   const [multilingualFlag, setMultilingualFlag] = useState(false);
 
   const rawPlan = String(user?.plan ?? 'free').toLowerCase();
@@ -369,10 +369,17 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const kwInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editing = Boolean(initialRule);
-  // Multilingual matching (backend PR #9): shown when the /plans flag is on
-  // for this user, or on Pro (same gating pattern as other Pro features).
-  // If the backend still rejects it, the save error is shown honestly.
-  const showMultilingual = multilingualFlag || isPro || matchMode === 'multilingual';
+  // Keyword matching styles:
+  // - Hinglish matching is supported by the current backend for Pro, so
+  //   Pro users keep that option as before.
+  // - Multilingual matching (Telugu/Tamil/Kannada/Malayalam, backend
+  //   PR #9) is shown only when the /plans multilingual_matching flag
+  //   is true for this user — never on plan alone. Until then it is
+  //   hidden for new rules; a rule that already uses it shows the
+  //   option disabled so its setting is visible and preserved on save.
+  const showHinglishOption = isPro || matchMode === 'hinglish';
+  const showMultilingualOption = multilingualFlag || matchMode === 'multilingual';
+  const showMatchMode = showHinglishOption || showMultilingualOption;
 
   useEffect(() => {
     if (!open) return;
@@ -413,7 +420,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
         setDmAttachmentUrl(seed.dm_attachment_url || '');
         setDmAttachmentType((seed.dm_attachment_type as 'image' | 'video') || 'image');
         setShowAttachmentInput(Boolean(seed.dm_attachment_url));
-        setMatchMode(seed.match_mode === 'multilingual' || seed.match_mode === 'hinglish' ? 'multilingual' : 'standard');
+        setMatchMode(seed.match_mode === 'multilingual' ? 'multilingual' : seed.match_mode === 'hinglish' ? 'hinglish' : 'standard');
         setKeywords(Array.isArray(seed.keywords) ? seed.keywords : []);
         setKwInput('');
         setTemplate(seed.response_template || '');
@@ -470,7 +477,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     setDmAttachmentUrl(initialRule.dm_attachment_url || '');
     setDmAttachmentType((initialRule.dm_attachment_type as 'image' | 'video') || 'image');
     setShowAttachmentInput(Boolean(initialRule.dm_attachment_url));
-    setMatchMode(initialRule.match_mode === 'multilingual' || initialRule.match_mode === 'hinglish' ? 'multilingual' : 'standard');
+    setMatchMode(initialRule.match_mode === 'multilingual' ? 'multilingual' : initialRule.match_mode === 'hinglish' ? 'hinglish' : 'standard');
     setKeywords(Array.isArray(initialRule.keywords) ? initialRule.keywords : []);
     setKwInput('');
     setTemplate(initialRule.response_template || '');
@@ -662,12 +669,26 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
       dm_attachment_type:(isPro&&showAttachmentInput&&dmAttachmentUrl.trim())?dmAttachmentType:undefined,
     };
     try {
-      if (matchMode === 'multilingual') {
+      // Send match_mode only for a mode the backend is known to support
+      // for this user right now. A preserved mode that is not currently
+      // available (multilingual without the /plans flag, Hinglish after
+      // a downgrade from Pro) is left out of the payload so saving other
+      // edits does not silently downgrade the rule. Switching back to
+      // standard is sent explicitly as the backend's 'contains'.
+      const backendMatchMode =
+        matchMode === 'multilingual' && multilingualFlag ? 'multilingual' as const
+        : matchMode === 'hinglish' && isPro ? 'hinglish' as const
+        : matchMode === 'standard' && editing
+          && (initialRule?.match_mode === 'hinglish' || initialRule?.match_mode === 'multilingual')
+          ? 'contains' as const
+          : null;
+      if (backendMatchMode) {
         // lib/api.ts does not forward match_mode yet; this sends the same
         // payload plus match_mode and surfaces any backend rejection.
-        const rule = await saveRuleWithMultilingual(
+        const rule = await saveRuleWithMatchMode(
           editing && initialRule ? initialRule.id : null,
           payload,
+          backendMatchMode,
         );
         if (editing) onUpdated?.(rule); else onCreated(rule);
       } else if (editing && initialRule) {
@@ -965,8 +986,9 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                 </div>
               )}
 
-              {/* Multilingual matching (flag or Pro) */}
-              {showMultilingual && (triggerType==='keyword' || (triggerType==='comment' && !anyCommentKeyword)) && (
+              {/* Keyword matching style: Hinglish (Pro, live on the
+                  backend) and multilingual (only with the /plans flag) */}
+              {showMatchMode && (triggerType==='keyword' || (triggerType==='comment' && !anyCommentKeyword)) && (
                 <div className="rb-field-shell rb-match-mode" role="radiogroup" aria-label="Keyword matching style">
                   <p className="label-text rb-label">
                     <Languages size={14} aria-hidden="true" /> How should keywords match?
@@ -984,22 +1006,46 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
                       <p className="wizard-option-desc">Only the exact keywords you added above.</p>
                     </div>
                   </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={matchMode==='multilingual'}
-                    onClick={()=>setMatchMode('multilingual')}
-                    className={`wizard-option ${matchMode==='multilingual'?'active':''}`}
-                  >
-                    <span className="wizard-option-radio"><span/></span>
-                    <div>
-                      <p className="wizard-option-title">Multilingual (Hinglish + Telugu/Tamil/Kannada/Malayalam)</p>
-                      <p className="wizard-option-desc">
-                        Matches comments like “link pampu” or “bhai link bhejo” too — in native
-                        script or Roman typing, the way your audience actually writes.
-                      </p>
-                    </div>
-                  </button>
+                  {showHinglishOption && (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={matchMode==='hinglish'}
+                      disabled={!isPro}
+                      onClick={()=>setMatchMode('hinglish')}
+                      className={`wizard-option ${matchMode==='hinglish'?'active':''}`}
+                    >
+                      <span className="wizard-option-radio"><span/></span>
+                      <div>
+                        <p className="wizard-option-title">Hinglish matching</p>
+                        <p className="wizard-option-desc">
+                          {isPro
+                            ? 'Also matches comments like “bhai link bhejo” or “price kya hai”, not just your exact keywords.'
+                            : 'This rule uses Hinglish matching, which needs the Pro plan. It keeps this setting unless you choose another option.'}
+                        </p>
+                      </div>
+                    </button>
+                  )}
+                  {showMultilingualOption && (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={matchMode==='multilingual'}
+                      disabled={!multilingualFlag}
+                      onClick={()=>setMatchMode('multilingual')}
+                      className={`wizard-option ${matchMode==='multilingual'?'active':''}`}
+                    >
+                      <span className="wizard-option-radio"><span/></span>
+                      <div>
+                        <p className="wizard-option-title">Multilingual (Hinglish + Telugu/Tamil/Kannada/Malayalam)</p>
+                        <p className="wizard-option-desc">
+                          {multilingualFlag
+                            ? 'Matches comments like “link pampu” or “bhai link bhejo” too — in native script or Roman typing, the way your audience actually writes.'
+                            : 'This rule uses multilingual matching, which is not available right now. It keeps this setting unless you choose another option.'}
+                        </p>
+                      </div>
+                    </button>
+                  )}
                 </div>
               )}
 

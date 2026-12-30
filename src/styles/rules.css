@@ -947,6 +947,11 @@
   transition: border-color 180ms ease, background 180ms ease;
 }
 
+.wizard-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .wizard-option.active {
   border-color: rgba(236, 72, 153, 0.65);
   background: var(--pgd-surface-strong);

@@ -130,14 +130,13 @@ function planIdOf(value: unknown): PlanId | null {
 }
 
 function flagValue(source: Record<string, unknown>, key: 'whatsapp_handoff' | 'multilingual_matching'): boolean {
+  // Only an explicit boolean flag counts. Marketing copy in a features
+  // list (e.g. "Multilingual keywords") must not switch UI on before
+  // the backend actually supports the feature.
   if (source[key] === true) return true;
   const features = source.features;
   if (features && typeof features === 'object' && !Array.isArray(features)) {
     if ((features as Record<string, unknown>)[key] === true) return true;
-  }
-  if (Array.isArray(features)) {
-    const needle = key === 'whatsapp_handoff' ? 'whatsapp' : 'multilingual';
-    if (features.some((f) => typeof f === 'string' && f.toLowerCase().includes(needle))) return true;
   }
   return false;
 }
@@ -307,8 +306,9 @@ export async function sendWhatsAppMessage(contactId: string): Promise<string | u
 
 // ── Rule save with match_mode ────────────────────────────────────────────────
 // createRule/updateRule in lib/api.ts do not forward match_mode yet, so a
-// rule using multilingual matching is saved through here with the exact
-// same backend payload mapping, plus match_mode: 'multilingual'. If the
+// rule using Hinglish/multilingual matching (or switching back to
+// standard, sent as the backend's 'contains') is saved through here with
+// the exact same backend payload mapping, plus match_mode. If the
 // backend rejects it, the error surfaces honestly and nothing is faked.
 
 function mapTriggerToBackend(trigger: RuleCreatePayload['trigger_type']): string {
@@ -317,9 +317,12 @@ function mapTriggerToBackend(trigger: RuleCreatePayload['trigger_type']): string
   return trigger;
 }
 
-export async function saveRuleWithMultilingual(
+export type BackendMatchMode = 'hinglish' | 'multilingual' | 'contains';
+
+export async function saveRuleWithMatchMode(
   editingRuleId: string | null,
   payload: RuleCreatePayload,
+  matchMode: BackendMatchMode,
 ): Promise<Rule> {
   const commentTemplates = payload.public_comment_reply_templates && payload.public_comment_reply_templates.length > 0
     ? payload.public_comment_reply_templates
@@ -348,7 +351,7 @@ export async function saveRuleWithMultilingual(
     email_capture_success_message: payload.email_capture_success_message,
     reply_delay_seconds: payload.reply_delay_seconds,
     ask_follow_before_dm: payload.ask_follow_before_dm,
-    match_mode: 'multilingual',
+    match_mode: matchMode,
   };
 
   const data = asRecord(await featureFetch(
@@ -364,7 +367,7 @@ export async function saveRuleWithMultilingual(
     try {
       const refreshed = await getRules();
       const found = refreshed.rules.find((r) => r.id === savedId);
-      if (found) return { ...found, match_mode: 'multilingual' };
+      if (found) return { ...found, match_mode: matchMode === 'contains' ? 'standard' : matchMode };
     } catch {
       // Fall through to constructing from the payload we just saved.
     }
@@ -385,8 +388,16 @@ export async function saveRuleWithMultilingual(
     dm_buttons: payload.dm_buttons ?? [],
     capture_email_enabled: payload.capture_email_enabled,
     ask_follow_before_dm: payload.ask_follow_before_dm,
-    match_mode: 'multilingual',
+    match_mode: matchMode === 'contains' ? 'standard' : matchMode,
     is_active: typeof responseRule.is_active === 'boolean' ? responseRule.is_active : true,
     created_at: firstString(responseRule, ['created_at']) ?? new Date().toISOString(),
   };
+}
+
+/** @deprecated Use saveRuleWithMatchMode with an explicit mode. */
+export async function saveRuleWithMultilingual(
+  editingRuleId: string | null,
+  payload: RuleCreatePayload,
+): Promise<Rule> {
+  return saveRuleWithMatchMode(editingRuleId, payload, 'multilingual');
 }
