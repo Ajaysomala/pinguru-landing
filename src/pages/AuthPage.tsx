@@ -19,6 +19,12 @@ import { storage } from '../lib/storage';
 import { setPendingRegistrationPassword, clearPendingRegistrationPassword } from '../lib/pendingRegistration';
 import '../styles/auth.css';
 
+// Testing-tools hints exist only in non-production builds (build-time
+// literal flag; eliminated from production bundles).
+const SandboxAuthHints = __PG_NON_PRODUCTION_BUILD__
+  ? React.lazy(() => import('../sandbox/AuthHints'))
+  : null;
+
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
 }
@@ -246,6 +252,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
               <AlertCircle size={17} aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
+          )}
+
+          {SandboxAuthHints && (
+            <React.Suspense fallback={null}>
+              <SandboxAuthHints
+                onLoggedIn={async () => {
+                  const status = await refresh();
+                  if (status !== 'ok') {
+                    setErrorMsg('Test login worked, but we could not load your workspace. Please try again.');
+                    return;
+                  }
+                  navigate('/dashboard');
+                }}
+                onFillEmail={(email) => {
+                  setLoginEmail(email);
+                  setRegEmail(email);
+                  setMode('register');
+                  setErrorMsg(null);
+                }}
+              />
+            </React.Suspense>
           )}
 
           {mode === 'login' ? (

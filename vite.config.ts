@@ -5,9 +5,20 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '')
   const apiTarget = env.VITE_API_TARGET || env.VITE_API_BASE_URL || env.VITE_API_URL || 'http://127.0.0.1:8000'
 
+  // Testing-tools code is included ONLY in explicitly non-production builds.
+  // VITE_ENVIRONMENT wins; otherwise the Vite mode decides (dev server =
+  // development, `vite build` = production). Injected as a literal boolean
+  // so Rollup/esbuild dead-code-eliminates the whole testing module tree
+  // from production bundles — no test accounts or test card strings ship.
+  const buildEnvironment = (env.VITE_ENVIRONMENT || (mode === 'production' ? 'production' : 'development')).toLowerCase()
+  const isNonProductionBuild = ['development', 'staging', 'test'].includes(buildEnvironment)
+
   return {
     plugins: [react()],
     base: '/',
+    define: {
+      __PG_NON_PRODUCTION_BUILD__: JSON.stringify(isNonProductionBuild),
+    },
     server: {
       proxy: {
         '/api': {

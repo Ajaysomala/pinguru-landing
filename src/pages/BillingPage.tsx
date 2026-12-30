@@ -9,6 +9,12 @@ import { sanitizeApiError } from '../lib/utils';
 import '../styles/billing.css';
 import { session } from '../lib/storage';
 
+// Mock checkout for testing exists only in non-production builds
+// (build-time literal flag; eliminated from production bundles).
+const SandboxCheckout = __PG_NON_PRODUCTION_BUILD__
+  ? React.lazy(() => import('../sandbox/SandboxCheckout'))
+  : null;
+
 interface PlanDef {
   id: 'free' | 'starter' | 'pro';
   name: string;
@@ -302,6 +308,11 @@ const BillingPage: React.FC = () => {
   }, [currentPlan]);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [sandboxCheckout, setSandboxCheckout] = useState<{
+    subscriptionId: string;
+    planName: string;
+    billingCycle: BillingCycle;
+  } | null>(null);
   const handleUpgrade = async (plan: PlanDef) => {
     if (upgrading || checkoutOpen) return; // double-checkout guard
     if (!planStatus) { setError('Plan status has not loaded yet. Please retry.'); return; }
@@ -319,6 +330,17 @@ const BillingPage: React.FC = () => {
 
     try {
       const session = await createPlanCheckout(plan.id, billingCycle);
+
+      // Non-production builds: a mock-provider checkout (test accounts on a
+      // sandbox backend) opens the in-app test checkout instead of Razorpay.
+      if (SandboxCheckout && session.provider && session.provider !== 'razorpay') {
+        setSandboxCheckout({
+          subscriptionId: session.subscription_id,
+          planName: plan.name,
+          billingCycle,
+        });
+        return;
+      }
 
       if (session.subscription_id && session.key_id && typeof window !== 'undefined') {
         await loadRazorpayScript();
@@ -620,7 +642,7 @@ const BillingPage: React.FC = () => {
               isUpgrade={isUpgrade(plan.id)}
               upgrading={upgrading === plan.id}
               pending={pendingPlan === plan.id}
-              checkoutPending={Boolean(planStatus?.is_checkout_pending) || checkoutOpen || Boolean(upgrading)}
+              checkoutPending={Boolean(planStatus?.is_checkout_pending) || checkoutOpen || Boolean(upgrading) || Boolean(sandboxCheckout)}
               planUnknown={!planStatus}
               unknownLabel={loading ? 'Loading your plan…' : 'Plan unavailable'}
               onUpgrade={() => handleUpgrade(plan)}
@@ -658,6 +680,31 @@ const BillingPage: React.FC = () => {
           </button>
         </div>
       </section>
+
+      {SandboxCheckout && sandboxCheckout && (
+        <React.Suspense fallback={null}>
+          <SandboxCheckout
+            open
+            subscriptionId={sandboxCheckout.subscriptionId}
+            planName={sandboxCheckout.planName}
+            billingCycle={sandboxCheckout.billingCycle}
+            onClose={() => {
+              setSandboxCheckout(null);
+              void syncStatusAfterReturn();
+            }}
+            onPaid={async () => {
+              const latest = await fetchStatus();
+              setSandboxCheckout(null);
+              setBanner({
+                kind: 'success',
+                message: `Test payment confirmed. Your ${latest.current_plan} plan is now active.`,
+              });
+              clearPaymentParams();
+              clearPollingSuppression();
+            }}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 };
