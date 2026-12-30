@@ -9,7 +9,9 @@
     />
     <meta name="robots" content="index,follow,noarchive" />
     <meta name="googlebot" content="index,follow,noimageindex" />
-    <meta name="theme-color" content="#6366F1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#05060F" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F5FF" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="application-name" content="PinGuru" />
     <link rel="canonical" href="https://pinguru.me/" />
     <meta property="og:site_name" content="PinGuru" />
@@ -26,9 +28,10 @@
     <meta name="twitter:image" content="https://pinguru.me/og-image.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
-    <link rel="mask-icon" href="/favicon.svg" color="#6366F1" />
+    <link rel="mask-icon" href="/favicon.svg" color="#7C3AED" />
     <title>PinGuru – Instagram DM Automation & Growth Suite</title>
 
+    <link rel="preconnect" href="https://api.pinguru.me" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -37,12 +40,30 @@
     />
 
     <script>
+      // Pre-paint theme: resolve before first paint so there is no
+      // light-flash for dark users (default theme is dark).
       (function () {
-        var redirect = sessionStorage.redirect;
-        delete sessionStorage.redirect;
-        if (redirect && redirect !== location.href) {
-          history.replaceState(null, null, redirect);
-        }
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('pinguru_theme');
+          if (saved === 'dark' || saved === 'light') theme = saved;
+        } catch (e) { /* blocked storage: keep default */ }
+        var root = document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.classList.add(theme);
+        root.style.colorScheme = theme;
+        root.style.backgroundColor = theme === 'dark' ? '#05060F' : '#F4F5FF';
+      })();
+    </script>
+    <script>
+      (function () {
+        try {
+          var redirect = sessionStorage.redirect;
+          delete sessionStorage.redirect;
+          if (redirect && redirect !== location.href) {
+            history.replaceState(null, null, redirect);
+          }
+        } catch (e) { /* blocked storage */ }
       })();
     </script>
     <script type="application/ld+json">
@@ -89,7 +110,7 @@
     }
     </script>
   </head>
-  <body class="bg-[#F8FAFC] text-slate-900 antialiased selection:bg-violet-500/20 selection:text-violet-700">
+  <body class="antialiased selection:bg-pink-500/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

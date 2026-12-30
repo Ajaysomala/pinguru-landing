@@ -1,19 +1,11 @@
 /* ============================================================
-   index.css — Tailwind directives + import all section styles
+   index.css — Tailwind directives + global section styles
+   Global sheets only. Page CSS is imported by its lazy route page
+   so first paint does not download every section's styles.
+   Design tokens + shared classes live in styles/base.css.
    ============================================================ */
 @import './styles/base.css';
 @import './styles/motions.css';
-@import './styles/dashboard.css';
-@import './styles/auth.css';
-@import './styles/rules.css';
-@import './styles/analytics.css';
-@import './styles/billing.css';
-@import './styles/settings.css';
-@import './styles/landing.css';
-@import './styles/legal.css';
-@import './styles/support.css';
-@import './styles/connect.css';
-@import './styles/contacts.css';
 @import './styles/responsive.css';
 
 @tailwind base;
@@ -22,220 +14,90 @@
 
 @layer utilities {
   .font-display { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
-  .font-mono    { font-family: 'JetBrains Mono', monospace; }
-  .bg-canvas    { background-color: #09090B; }
-  .bg-sidebar   { background-color: #09090B; }
-  .bg-surface   { background-color: #121218; }
-  .bg-primary   { background-color: #6366F1; }
-  .text-primary { color: #6366F1; }
-  .bg-success   { background-color: #10B981; }
-  .bg-danger    { background-color: #F43F5E; }
+  .font-mono    { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .bg-canvas    { background-color: var(--canvas-1); }
+  .bg-sidebar   { background-color: var(--color-sidebar); }
+  .bg-surface   { background-color: var(--color-card); }
+  .bg-primary   { background-color: #7C3AED; }
+  .text-primary { color: #8B5CF6; }
+  .bg-success   { background-color: #34D399; }
+  .bg-danger    { background-color: #FB7185; }
+  .text-balance { text-wrap: balance; }
 }
 
-
-/* 3D Transform Utilities */
-.perspective-1000 {
-  perspective: 1000px;
+/* Legacy token aliases (older markup/CSS may reference these) */
+:root {
+  --bg-canvas: var(--canvas-1);
+  --bg-surface: var(--color-card);
+  --bg-surface-subtle: var(--color-card-surface);
+  --bg-surface-elevated: var(--glass-bg-strong);
+  --border-subtle: var(--glass-border);
+  --border-card: var(--glass-border);
+  --border-card-hover: rgba(139, 92, 246, 0.5);
+  --grad-primary: var(--neon-btn-gradient);
+  --grad-primary-hover: var(--neon-btn-gradient);
+  --grad-hero: var(--gradient-hero);
+  --shadow-card: var(--glass-shadow);
+  --shadow-card-hover: 0 28px 64px rgba(2,4,20,0.5), 0 0 32px rgba(124,58,237,0.28);
+  --shadow-btn-primary: var(--shadow-btn);
+  --shadow-btn-hover: 0 14px 38px rgba(124,58,237,0.55), 0 6px 18px rgba(236,72,153,0.4);
 }
 
-.perspective-2000 {
-  perspective: 2000px;
-}
-
-.transform-style-3d {
-  transform-style: preserve-3d;
-}
-
-.backface-hidden {
-  backface-visibility: hidden;
-}
-
-.translate-z-10 {
-  transform: translateZ(10px);
-}
-
-.translate-z-20 {
-  transform: translateZ(20px);
-}
-
-.translate-z-30 {
-  transform: translateZ(30px);
-}
-
-/* Ambient 3D floating animation */
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(1deg);
-  }
-}
+/* 3D transform utilities (Card3D / landing phone) */
+.perspective-1000 { perspective: 1000px; }
+.perspective-2000 { perspective: 2000px; }
+.transform-style-3d { transform-style: preserve-3d; }
+.backface-hidden { backface-visibility: hidden; }
+.translate-z-10 { transform: translateZ(10px); }
+.translate-z-20 { transform: translateZ(20px); }
+.translate-z-30 { transform: translateZ(30px); }
 
 @keyframes floatGentle {
-  0%, 100% {
-    transform: translateY(0px) translateZ(20px);
-  }
-  50% {
-    transform: translateY(-5px) translateZ(30px);
-  }
+  0%, 100% { transform: translateY(0) translateZ(20px); }
+  50% { transform: translateY(-5px) translateZ(30px); }
 }
-
 @keyframes pulseGlow {
-  0%, 100% {
-    opacity: 0.4;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.08);
-  }
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.08); }
 }
-
 @keyframes shimmerMesh {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
+.animate-float-gentle { animation: floatGentle 4s ease-in-out infinite; }
+.animate-pulse-glow { animation: pulseGlow 5s ease-in-out infinite; }
+.animate-shimmer-mesh { background-size: 200% 200%; animation: shimmerMesh 8s ease infinite; }
 
-.animate-float-slow {
-  animation: floatSlow 6s ease-in-out infinite;
-}
-
-.animate-float-gentle {
-  animation: floatGentle 4s ease-in-out infinite;
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 5s ease-in-out infinite;
-}
-
-.animate-shimmer-mesh {
-  background-size: 200% 200%;
-  animation: shimmerMesh 8s ease infinite;
-}
-
-:root {
-  /* Surfaces */
-  --bg-canvas: #09090B;          /* Deep charcoal black */
-  --bg-surface: #121218;         /* Luxury glassmorphism */
-  --bg-surface-subtle: #181824;  /* Inset wells & table headers */
-  --bg-surface-elevated: #1F1F2E;
-  
-  /* Text */
-  --text-primary: #F8FAFC;       /* Off-white for crisp readability */
-  --text-secondary: #94A3B8;     /* Slate 400 for body copy */
-  --text-muted: #64748B;         /* Slate 500 for secondary hints */
-  
-  /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-card: rgba(255, 255, 255, 0.10);
-  --border-card-hover: rgba(99, 102, 241, 0.4);
-
-  /* Primary Brand Gradients */
-  --grad-primary: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
-  --grad-primary-hover: linear-gradient(135deg, #4338CA 0%, #6D28D9 100%);
-  --grad-hero: linear-gradient(135deg, #09090B 0%, #121218 50%, #181824 100%);
-  
-  /* Soft Colored Glows & Shadows */
-  --shadow-card: 0 4px 24px -2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --shadow-card-hover: 0 12px 36px -4px rgba(79, 70, 229, 0.25), 0 0 0 1px rgba(99, 102, 241, 0.4);
-  --shadow-btn-primary: 0 8px 24px -4px rgba(79, 70, 229, 0.4);
-  --shadow-btn-hover: 0 12px 28px -4px rgba(124, 58, 237, 0.5);
-}
-
-/* Light Mode Design Tokens & Overrides in index.css */
-html.light,
-[data-theme="light"] {
-  --bg-canvas: #F8FAFC;
-  --bg-surface: #FFFFFF;
-  --bg-surface-subtle: #F1F5F9;
-  --bg-surface-elevated: #FFFFFF;
-  
-  --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --text-muted: #64748B;
-  
-  --border-subtle: #E2E8F0;
-  --border-card: #E2E8F0;
-  --border-card-hover: rgba(99, 102, 241, 0.5);
-
-  --grad-hero: linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 50%, #E0E7FF 100%);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 10px 25px -5px rgba(0, 0, 0, 0.04), 0 0 0 1px #E2E8F0;
-  --shadow-card-hover: 0 12px 30px -4px rgba(99, 102, 241, 0.15), 0 0 0 1px rgba(99, 102, 241, 0.4);
-}
-
-html.light .bg-canvas,
-[data-theme="light"] .bg-canvas {
-  background-color: #F8FAFC !important;
-}
-
-html.light .bg-surface,
-[data-theme="light"] .bg-surface {
-  background-color: #FFFFFF !important;
-}
-
-html.light .bg-sidebar,
-[data-theme="light"] .bg-sidebar {
-  background-color: #FFFFFF !important;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
-
-/* Glassmorphism gradient surface — Dark luxury */
+/* Legacy glass card names → spec glass */
 .glass-card {
-  background: rgba(18, 18, 24, 0.8);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--shadow-card);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  color: var(--text-1);
 }
-
 .glass-card-interactive {
-  background: rgba(18, 18, 24, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--shadow-card);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  color: var(--text-1);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+}
+@media (hover: hover) {
+  .glass-card-interactive:hover {
+    border-color: rgba(139, 92, 246, 0.45);
+    box-shadow: 0 28px 64px rgba(2,4,20,0.5), 0 0 32px rgba(124,58,237,0.28), var(--glass-highlight);
+    transform: translateY(-3px);
+  }
 }
 
-.glass-card-interactive:hover {
-  border-color: rgba(99, 102, 241, 0.4);
-  box-shadow: var(--shadow-card-hover);
-  transform: translateY(-2px);
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-gentle, .animate-pulse-glow, .animate-shimmer-mesh { animation: none !important; }
+  .glass-card-interactive:hover { transform: none !important; }
 }
-
-/* Glassmorphism in Light Mode */
-html.light .glass-card,
-[data-theme="light"] .glass-card {
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid #E2E8F0;
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 0 0 1px #E2E8F0;
-}
-
-html.light .glass-card-interactive,
-[data-theme="light"] .glass-card-interactive {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #E2E8F0;
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 0 0 1px #E2E8F0;
-}
-
-html.light .glass-card-interactive:hover,
-[data-theme="light"] .glass-card-interactive:hover {
-  border-color: rgba(99, 102, 241, 0.5);
-  box-shadow: 0 12px 30px -4px rgba(99, 102, 241, 0.12), 0 0 0 1px rgba(99, 102, 241, 0.4);
-}
-
-
-

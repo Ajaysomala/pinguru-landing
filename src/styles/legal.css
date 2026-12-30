@@ -1,133 +1,479 @@
 /* ============================================================
-   legal.css — Privacy & Terms pages
+   legal.css — Privacy, Terms, Cookies, Refunds, Data deletion,
+   Contact (via LegalShell) + authenticated Refund request page.
+   Glass-neon redesign; shared utilities come from base.css,
+   .lp-* fallbacks from landing.css.
    ============================================================ */
 
+.legal-shell {
+  --legal-text: var(--text-1, #F5F7FF);
+  --legal-text-2: var(--text-2, #B8BEDD);
+  --legal-text-3: var(--text-3, #A6AED3);
+  --legal-border: var(--glass-border, rgba(255, 255, 255, 0.12));
+  --legal-link: #A5B4FC;
+  color: var(--legal-text);
+}
+[data-theme="light"] .legal-shell, .light .legal-shell {
+  --legal-text: var(--text-1, #12142B);
+  --legal-text-2: var(--text-2, #3E4468);
+  --legal-text-3: var(--text-3, #4B5280);
+  --legal-border: var(--glass-border, rgba(80, 90, 180, 0.18));
+  --legal-link: #5B21B6;
+}
+
+.legal-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
 .legal-page {
-  max-width: 920px;
-  margin: 24px auto 56px;
-  padding: 0 20px;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 44px 20px 64px;
 }
 
 .legal-header {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 18px;
+  gap: 18px;
+  margin-bottom: 30px;
+}
+.legal-header-icon {
+  flex: none;
+  width: 58px; height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(236, 72, 153, 0.24));
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  color: #C4B5FD;
+  box-shadow: 0 14px 32px rgba(124, 58, 237, 0.28);
+}
+[data-theme="light"] .legal-header-icon, .light .legal-header-icon { color: #5B21B6; }
+.legal-title {
+  margin: 0;
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  line-height: 1.15;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  color: var(--legal-text);
+}
+.legal-meta {
+  margin: 7px 0 0;
+  color: var(--legal-text-3);
+  font-size: 0.92rem;
+  font-weight: 650;
 }
 
-.legal-header-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: #eef2ff;
+.legal-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+.legal-main { min-width: 0; }
+
+.legal-toc-wrap { position: sticky; top: 104px; }
+.legal-toc { padding: 22px; border-radius: 24px; }
+.legal-toc-title {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--legal-text);
+  font-size: 0.85rem;
+  font-weight: 820;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
-
-.legal-title {
-  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
-  font-size: 1.85rem;
-  line-height: 1.25;
-  color: var(--color-text);
-  margin: 0;
-}
-
-.legal-meta {
-  margin-top: 4px;
+.legal-toc ol { margin: 0; padding: 0; list-style: none; display: grid; }
+.legal-toc a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  color: var(--legal-text-2);
   font-size: 0.9rem;
-  color: var(--color-muted);
-}
-
-.legal-intro {
-  background: var(--color-card-surface, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  padding: 16px 20px;
-  color: var(--color-text-secondary);
-  font-size: 1rem;
-  line-height: 1.7;
-  margin-bottom: 20px;
-}
-
-.legal-body {
-  background: var(--color-card, #121218);
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  padding: 26px 28px;
-  box-shadow: var(--shadow-sm);
-}
-
-.legal-section + .legal-section {
-  margin-top: 22px;
-  padding-top: 22px;
-  border-top: 1px solid var(--color-border);
-}
-
-.legal-section h2 {
-  margin: 0 0 10px;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.legal-section h3 {
-  margin: 14px 0 8px;
-  font-size: 1.02rem;
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.legal-section p {
-  margin: 0;
-  color: var(--color-text-secondary);
-  line-height: 1.75;
-  font-size: 0.95rem;
-}
-
-.legal-section p + p {
-  margin-top: 10px;
-}
-
-.legal-section ul {
-  margin: 10px 0 0;
-  padding-left: 20px;
-  color: var(--color-text-secondary);
-}
-
-.legal-section li {
-  margin: 8px 0;
-  line-height: 1.65;
-  font-size: 0.95rem;
-}
-
-.legal-section a {
-  color: var(--color-primary);
+  font-weight: 600;
+  line-height: 1.45;
   text-decoration: none;
 }
+.legal-toc a:hover { color: var(--legal-text); background: rgba(139, 92, 246, 0.12); }
 
-.legal-section a:hover {
-  text-decoration: underline;
+.legal-intro {
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  color: var(--legal-text);
+  font-size: 1.04rem;
+  line-height: 1.72;
 }
+.legal-body { padding: 34px 38px; }
 
+.legal-section { scroll-margin-top: 112px; }
+.legal-section + .legal-section {
+  margin-top: 30px;
+  padding-top: 30px;
+  border-top: 1px solid var(--legal-border);
+}
+.legal-section h2 {
+  margin: 0 0 13px;
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 1.22rem;
+  font-weight: 820;
+  letter-spacing: -0.015em;
+  color: var(--legal-text);
+  scroll-margin-top: 112px;
+}
+.legal-section h3 {
+  margin: 20px 0 9px;
+  font-size: 1.03rem;
+  font-weight: 780;
+  color: var(--legal-text);
+}
+.legal-section p {
+  margin: 0;
+  color: var(--legal-text-2);
+  font-size: 0.99rem;
+  line-height: 1.78;
+}
+.legal-section p + p { margin-top: 13px; }
+.legal-section ul,
+.legal-section ol {
+  margin: 13px 0 0;
+  padding-left: 24px;
+  color: var(--legal-text-2);
+}
+.legal-section li {
+  margin: 9px 0;
+  font-size: 0.99rem;
+  line-height: 1.72;
+  padding-left: 3px;
+}
+.legal-section li::marker { color: var(--neon-violet, #8B5CF6); font-weight: 800; }
+.legal-section strong { color: var(--legal-text); }
+.legal-section a {
+  color: var(--legal-link);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.legal-section a:hover { text-decoration-thickness: 2px; }
 .legal-footer-links {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 20px;
 }
+.legal-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--legal-link);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.legal-footer-links a:hover { text-decoration: underline; }
 
-@media (max-width: 767px) {
-  .legal-page {
-    margin: 12px auto 36px;
-    padding: 0 14px;
-  }
+.legal-footer { padding-top: 8px; }
+.legal-footer-card { padding: 24px 30px; }
+.legal-footer-bottom { margin-top: 0; padding-top: 0; border-top: 0; }
 
-  .legal-body {
-    padding: 16px;
-  }
+/* ── Contact form (honest mailto composer) ─────────────────────────────── */
+.contact-form {
+  margin-top: 20px;
+  display: grid;
+  gap: 18px;
+}
+.contact-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.contact-field { display: grid; gap: 8px; }
+.contact-field label {
+  color: var(--legal-text);
+  font-size: 0.92rem;
+  font-weight: 750;
+}
+.contact-field textarea {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.contact-form-note {
+  margin: 0;
+  color: var(--legal-text-2);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+.contact-form-status { margin: 0; font-size: 0.92rem; font-weight: 650; line-height: 1.6; }
+.contact-form-status.error { color: #FDA4AF; }
+.contact-form-status.success { color: #6EE7B7; }
+[data-theme="light"] .contact-form-status.error, .light .contact-form-status.error { color: #9F1239; }
+[data-theme="light"] .contact-form-status.success, .light .contact-form-status.success { color: #065F46; }
+.contact-paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.contact-path {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 20px;
+  border-radius: 20px;
+  text-decoration: none;
+}
+.contact-path strong { color: var(--legal-text); font-size: 0.98rem; }
+.contact-path span { color: var(--legal-text-2); font-size: 0.88rem; line-height: 1.6; }
+.contact-path svg { color: var(--neon-pink, #EC4899); }
 
-  .legal-title {
-    font-size: 1.45rem;
+/* ── Refund request page (authenticated) ───────────────────────────────── */
+.refund-page {
+  --refund-text: var(--text-1, var(--color-text, #F5F7FF));
+  --refund-text-2: var(--text-2, var(--color-text-secondary, #B8BEDD));
+  --refund-text-3: var(--text-3, var(--color-muted, #A6AED3));
+  --refund-border: var(--glass-border, var(--color-border, rgba(255, 255, 255, 0.12)));
+  --refund-glass: var(--glass-bg, rgba(255, 255, 255, 0.055));
+  --refund-input: rgba(255, 255, 255, 0.06);
+  --refund-link: #A5B4FC;
+  color: var(--refund-text);
+  padding: 8px 0 40px;
+}
+[data-theme="light"] .refund-page, .light .refund-page {
+  --refund-text: var(--text-1, #12142B);
+  --refund-text-2: var(--text-2, #3E4468);
+  --refund-text-3: var(--text-3, #4B5280);
+  --refund-border: var(--glass-border, rgba(80, 90, 180, 0.18));
+  --refund-glass: var(--glass-bg, rgba(255, 255, 255, 0.66));
+  --refund-input: rgba(255, 255, 255, 0.85);
+  --refund-link: #5B21B6;
+}
+.refund-shell { max-width: 760px; margin: 0 auto; }
+.refund-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-bottom: 18px;
+  color: var(--refund-text-2);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.refund-back:hover { color: var(--refund-text); }
+.refund-card {
+  background: var(--refund-glass);
+  border: 1px solid var(--refund-border);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(2, 4, 20, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  overflow: hidden;
+}
+.refund-head {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--refund-border);
+}
+.refund-head-icon {
+  flex: none;
+  width: 48px; height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(236, 72, 153, 0.24));
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  color: #C4B5FD;
+}
+[data-theme="light"] .refund-head-icon, .light .refund-head-icon { color: #5B21B6; }
+.refund-head h1 {
+  margin: 0;
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 1.35rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: var(--refund-text);
+}
+.refund-head p { margin: 4px 0 0; color: var(--refund-text-2); font-size: 0.9rem; }
+.refund-body { padding: 28px; display: grid; gap: 22px; }
+.refund-policy-note {
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.1);
+  color: var(--refund-text);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.refund-policy-note p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 9px;
+  font-weight: 820;
+}
+.refund-policy-note p svg { color: #FBBF24; flex: none; }
+[data-theme="light"] .refund-policy-note p svg, .light .refund-policy-note p svg { color: #92400E; }
+.refund-policy-note ul { margin: 0; padding-left: 20px; color: var(--refund-text-2); }
+.refund-policy-note li { margin: 5px 0; }
+.refund-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  font-size: 0.93rem;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.refund-alert svg { flex: none; margin-top: 2px; }
+.refund-alert-success {
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.12);
+  color: #6EE7B7;
+}
+.refund-alert-error {
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  background: rgba(251, 113, 133, 0.12);
+  color: #FDA4AF;
+}
+[data-theme="light"] .refund-alert-success, .light .refund-alert-success { color: #065F46; }
+[data-theme="light"] .refund-alert-error, .light .refund-alert-error { color: #9F1239; }
+.refund-field { display: grid; gap: 8px; }
+.refund-field label { color: var(--refund-text); font-size: 0.93rem; font-weight: 750; }
+.refund-field label span { color: var(--refund-text-3); font-weight: 600; }
+.refund-field .refund-required { color: #FB7185; }
+[data-theme="light"] .refund-field .refund-required, .light .refund-field .refund-required { color: #BE123C; }
+.refund-input {
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--refund-border);
+  background: var(--refund-input);
+  color: var(--refund-text);
+  font: inherit;
+  font-size: 16px;
+}
+.refund-input::placeholder { color: var(--refund-text-3); }
+.refund-input:focus {
+  outline: none;
+  border-color: var(--neon-violet, #8B5CF6);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+}
+textarea.refund-input { min-height: 130px; resize: vertical; line-height: 1.6; }
+.refund-count { margin: 0; color: var(--refund-text-3); font-size: 0.82rem; font-weight: 650; }
+.refund-upload {
+  width: 100%;
+  min-height: 128px;
+  padding: 24px;
+  border-radius: 18px;
+  border: 2px dashed var(--refund-border);
+  background: transparent;
+  color: var(--refund-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.refund-upload:hover { border-color: var(--neon-violet, #8B5CF6); background: rgba(139, 92, 246, 0.08); }
+.refund-upload svg { margin: 0 auto 10px; color: var(--refund-text-3); }
+.refund-upload strong { display: block; font-size: 0.95rem; }
+.refund-upload span { display: block; margin-top: 5px; color: var(--refund-text-2); font-size: 0.86rem; }
+.refund-files { display: grid; gap: 10px; }
+.refund-files > p { margin: 0; color: var(--refund-text-2); font-size: 0.88rem; font-weight: 700; }
+.refund-file-list { display: flex; flex-wrap: wrap; gap: 9px; }
+.refund-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--refund-border);
+  background: var(--refund-input);
+  color: var(--refund-text);
+  font-size: 0.85rem;
+  max-width: 100%;
+}
+.refund-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.refund-file button {
+  flex: none;
+  width: 40px; height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--refund-text-2);
+  cursor: pointer;
+}
+.refund-file button:hover { color: #FB7185; }
+.refund-submit { width: 100%; }
+.refund-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.refund-questions {
+  margin: 0;
+  text-align: center;
+  color: var(--refund-text-2);
+  font-size: 0.88rem;
+}
+.refund-questions a { color: var(--refund-link); font-weight: 700; }
+.refund-detail { margin-top: 22px; padding: 28px; }
+.refund-detail h2 {
+  margin: 0 0 16px;
+  font-size: 1.12rem;
+  font-weight: 820;
+  color: var(--refund-text);
+  letter-spacing: -0.01em;
+}
+.refund-detail p {
+  margin: 0;
+  color: var(--refund-text-2);
+  font-size: 0.94rem;
+  line-height: 1.75;
+}
+.refund-detail p + p { margin-top: 13px; }
+.refund-detail strong { color: var(--refund-text); }
+.refund-detail a { color: var(--refund-link); font-weight: 700; }
+
+@media (max-width: 900px) {
+  .legal-layout { grid-template-columns: minmax(0, 1fr); }
+  .legal-toc-wrap { position: static; }
+  .legal-toc ol {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
   }
+  .legal-toc li { flex: none; }
+  .legal-toc a {
+    border: 1px solid var(--legal-border);
+    border-radius: 999px;
+    padding: 8px 14px;
+    white-space: nowrap;
+  }
+  .contact-paths { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .legal-page { padding: 32px 16px 48px; }
+  .legal-header { align-items: flex-start; }
+  .legal-header-icon { width: 50px; height: 50px; border-radius: 15px; }
+  .legal-intro { padding: 20px; }
+  .legal-body { padding: 24px 20px; }
+  .contact-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .refund-head, .refund-body, .refund-detail { padding: 22px 18px; }
+  .legal-footer-card { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .legal-shell *, .refund-page * { transition-duration: 0.01ms !important; }
 }

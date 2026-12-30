@@ -1,24 +1,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Zap, 
-  MessageSquare, 
-  Clock, 
-  Plus, 
-  CheckCircle2, 
-  ChevronRight, 
-  TrendingUp, 
-  Instagram, 
-  Sparkles, 
-  Flame,
-  AlertCircle
+import {
+  Zap,
+  MessageSquare,
+  Plus,
+  CheckCircle2,
+  ChevronRight,
+  Instagram,
+  Sparkles,
+  AlertCircle,
+  BarChart3,
+  Users,
+  Check,
+  Gauge,
+  CalendarDays,
+  Clock3,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import { getDashboardStats, getRules, getInstagramStatus, toggleRule } from '../lib/api';
 import type { DashboardStats, Rule } from '../lib/types';
 import { TriggerSimulator } from '../components/dashboard/TriggerSimulator';
-import { Card3D } from '../components/ui/Card3D';
+import { AnimatedCounter } from '../components/dashboard/AnimatedCounter';
 import { useToast } from '../context/ToastContext';
+import '../styles/dashboard.css';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -34,28 +38,34 @@ export const DashboardPage: React.FC = () => {
   const loadDashboardData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    try {
-      const [statsData, rulesData, statusData] = await Promise.all([
-        getDashboardStats().catch(() => null),
-        getRules().catch(() => ({ rules: [] })),
-        getInstagramStatus().catch(() => null),
-      ]);
-
-      setStats(statsData);
-      setRules(Array.isArray(rulesData?.rules) ? rulesData.rules : []);
-      setIgStatus(statusData);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard data');
-    } finally {
-      setIsLoading(false);
+    // Each fetch reports its own failure: a failed stats call must show an
+    // error state, never fake 0 DMs / Unlimited quota / 100% delivery.
+    const [statsResult, rulesResult, statusResult] = await Promise.allSettled([
+      getDashboardStats(),
+      getRules(),
+      getInstagramStatus(),
+    ]);
+    const failures: string[] = [];
+    if (statsResult.status === 'fulfilled' && statsResult.value) setStats(statsResult.value);
+    else { setStats(null); failures.push('stats'); }
+    if (rulesResult.status === 'fulfilled') setRules(Array.isArray(rulesResult.value?.rules) ? rulesResult.value.rules : []);
+    else failures.push('rules');
+    if (statusResult.status === 'fulfilled') setIgStatus(statusResult.value);
+    else failures.push('Instagram status');
+    if (failures.length > 0) {
+      setError(`Could not load your ${failures.join(', ')}. Your data is safe — please retry.`);
     }
+    setIsLoading(false);
   }, []);
 
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
 
+  const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
   const handleToggleRule = async (ruleId: string) => {
+    if (togglingIds.has(ruleId)) return; // double-submit / race guard
+    setTogglingIds((prev) => new Set(prev).add(ruleId));
     try {
       const res = await toggleRule(ruleId);
       setRules((prev) =>
@@ -63,7 +73,9 @@ export const DashboardPage: React.FC = () => {
       );
       showToast(`Automation rule is now ${res.is_active ? 'Active' : 'Paused'}.`);
     } catch {
-      showToast('Failed to update rule status. Please try again.');
+      showToast('Failed to update rule status. Please try again.', 'error');
+    } finally {
+      setTogglingIds((prev) => { const next = new Set(prev); next.delete(ruleId); return next; });
     }
   };
 
@@ -71,294 +83,576 @@ export const DashboardPage: React.FC = () => {
   const activeRulesCount = stats?.active_rules ?? rules.filter((r) => r.is_active).length;
   const dmsSent = stats?.dms_sent_this_month ?? 0;
   const quotaRemaining = stats?.dm_remaining;
-  const successRate = stats?.success_rate !== null && stats?.success_rate !== undefined ? `${stats.success_rate}%` : '100%';
+  const successRate = stats?.success_rate !== null && stats?.success_rate !== undefined ? stats.success_rate : null;
+
+  const igConnected = Boolean(igStatus?.connected);
+  const igUsername = igStatus?.username || user?.instagram_username;
+  const setupComplete = igConnected && rules.length > 0;
+
+  // Plan usage — only from real stats fields; "—" when stats failed to load.
+  const dmLimit = stats?.dm_limit ?? null;
+  const usagePct =
+    stats && dmLimit !== null && dmLimit > 0
+      ? Math.min(100, Math.round((dmsSent / dmLimit) * 100))
+      : null;
+  const planName = stats?.plan ? stats.plan.charAt(0).toUpperCase() + stats.plan.slice(1) : null;
+  const showUpgrade =
+    Boolean(stats) &&
+    (stats!.plan?.toLowerCase() === 'free' ||
+      stats!.plan?.toLowerCase() === 'starter' ||
+      (usagePct !== null && usagePct >= 80));
+
+  // Insights — rendered only when the backend actually sent the field.
+  const insights: Array<{ label: string; value: React.ReactNode; note: string }> = [];
+  if (stats?.avg_dms_per_day_30d !== null && stats?.avg_dms_per_day_30d !== undefined) {
+    insights.push({
+      label: 'Average DMs a day',
+      value: <AnimatedCounter value={stats.avg_dms_per_day_30d} decimals={1} />,
+      note: 'Over the last 30 days',
+    });
+  }
+  if (stats?.best_day_30d) {
+    insights.push({
+      label: 'Your best day',
+      value: `${stats.best_day_30d.sent.toLocaleString('en-IN')} DMs`,
+      note: `On ${stats.best_day_30d.date} — your busiest day in the last 30 days`,
+    });
+  }
+  if (stats?.busiest_weekday) {
+    insights.push({
+      label: 'Busiest day of the week',
+      value: stats.busiest_weekday,
+      note: 'People message you most on this day — good day to post',
+    });
+  }
+  if (stats?.peak_hour_utc !== null && stats?.peak_hour_utc !== undefined) {
+    // Backend reports the peak hour in UTC; show it in IST for Indian creators.
+    const istMinutes = (stats.peak_hour_utc * 60 + 330) % (24 * 60);
+    const istHour24 = Math.floor(istMinutes / 60);
+    const istMinute = istMinutes % 60;
+    const suffix = istHour24 >= 12 ? 'PM' : 'AM';
+    const istHour12 = istHour24 % 12 === 0 ? 12 : istHour24 % 12;
+    insights.push({
+      label: 'Busiest time of day',
+      value: `${istHour12}:${String(istMinute).padStart(2, '0')} ${suffix}`,
+      note: 'Around this time (IST) people trigger your keywords most',
+    });
+  }
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="h-44 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="pgc-dash" aria-busy="true" aria-label="Loading your dashboard">
+        <div className="skeleton pgc-skel-hero" />
+        <div className="pgc-kpi-grid">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
+            <div key={i} className="skeleton pgc-skel-kpi" />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-96 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
-          <div className="h-96 rounded-2xl bg-[#121218]/60 animate-pulse border border-white/10" />
+        <div className="pgc-dash-grid">
+          <div className="skeleton pgc-skel-panel" />
+          <div className="skeleton pgc-skel-panel" />
         </div>
       </div>
     );
   }
 
-  if (error) {
+  if (error && !stats && rules.length === 0) {
     return (
-      <div className="p-8 bg-[#121218]/90 border border-rose-500/20 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-12 shadow-xl backdrop-blur-md">
-        <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Unable to Load Dashboard</h2>
-        <p className="text-xs text-zinc-400">{error}</p>
-        <button
-          onClick={loadDashboardData}
-          className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold rounded-xl shadow-md transition-all cursor-pointer"
-        >
-          Try Again
+      <div className="pgc-error-card glass" role="alert">
+        <AlertCircle size={40} className="pgc-error-icon" aria-hidden="true" />
+        <h2>We could not load your dashboard</h2>
+        <p>{error}</p>
+        <button type="button" onClick={loadDashboardData} className="neon-btn">
+          Try again
         </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* 3D Hero Welcome Banner — Adaptive Luxury Glass Container */}
-      <Card3D intensity={4} glowColor="rgba(99, 102, 241, 0.15)">
-        <div className="relative rounded-2xl p-6 lg:p-8 overflow-hidden border border-slate-200 dark:border-white/10 shadow-xs dark:shadow-xl bg-white/90 dark:bg-[#121218]/80 backdrop-blur-md">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-indigo-600/20 via-purple-600/10 to-transparent rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-10 w-60 h-60 bg-gradient-to-tr from-cyan-500/15 to-transparent rounded-full blur-3xl pointer-events-none" />
+    <div className="pgc-dash pgc-page">
+      {error && (
+        <div className="pgc-alert pgc-alert-error" role="alert">
+          <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1, minWidth: 200 }}>{error}</span>
+          <button type="button" onClick={loadDashboardData} className="ghost-btn">
+            Retry
+          </button>
+        </div>
+      )}
 
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2.5 max-w-xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
-                  <span className="w-2 h-2 rounded-full bg-cyan-500 dark:bg-cyan-400 animate-ping" />
-                  Meta Webhooks Live
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-white/10 shadow-2xs">
-                  <Flame className="w-3 h-3 text-pink-500 dark:text-pink-400" />
-                  Avg Latency: &lt; 1.0s
-                </span>
+      {/* Greeting header */}
+      <header className="pgc-hero glass">
+        <div className="pgc-hero-copy">
+          <span className="chip pgc-status-chip">
+            <span className={`pgc-status-dot ${igConnected ? '' : 'off'}`} aria-hidden="true" />
+            {igConnected
+              ? `Instagram connected${igUsername ? ` · @${igUsername}` : ''}`
+              : 'Instagram not connected yet'}
+          </span>
+          <h1 className="pgc-hero-title">
+            Welcome back, <span className="gradient-text">{displayName}</span>
+          </h1>
+          <p className="pgc-hero-sub">
+            {igConnected ? (
+              <>
+                When someone comments your keyword on{' '}
+                <strong>@{igUsername || 'your account'}</strong>, PinGuru sends
+                them a DM automatically. Here's how it's going.
+              </>
+            ) : (
+              <>
+                Connect your Instagram Creator or Business account and PinGuru
+                will reply to keyword comments with an automatic DM — no manual
+                replying.
+              </>
+            )}
+          </p>
+        </div>
+        <div className="pgc-hero-actions">
+          {igConnected ? (
+            <>
+              <button type="button" onClick={() => navigate('/connect')} className="ghost-btn">
+                <Instagram size={17} aria-hidden="true" />
+                <span>{igUsername ? `@${igUsername}` : 'Instagram'}</span>
+              </button>
+              <button type="button" onClick={() => navigate('/rules')} className="neon-btn">
+                <Plus size={17} aria-hidden="true" />
+                <span>New flow</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => navigate('/rules')} className="ghost-btn">
+                <Plus size={17} aria-hidden="true" />
+                <span>New flow</span>
+              </button>
+              <button type="button" onClick={() => navigate('/connect')} className="neon-btn">
+                <Instagram size={17} aria-hidden="true" />
+                <span>Connect Instagram</span>
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {/* KPI cards — real data only, honest "—" when stats failed */}
+      <section className="pgc-kpi-grid" aria-label="Your numbers this month">
+        <article className="stat-card glass glass-hover pgc-kpi">
+          <div className="pgc-kpi-head">
+            <span className="pgc-kpi-label">DMs sent this month</span>
+            <span className="pgc-icon-tile pgc-tile-violet" aria-hidden="true">
+              <MessageSquare size={19} />
+            </span>
+          </div>
+          <div className="pgc-kpi-value">
+            {stats ? <AnimatedCounter value={dmsSent} /> : '—'}
+          </div>
+          <p className="pgc-kpi-note">
+            {stats
+              ? 'Automatic DMs PinGuru sent for you this billing cycle.'
+              : 'Could not load this number. Please retry above.'}
+          </p>
+        </article>
+
+        <article className="stat-card glass glass-hover pgc-kpi">
+          <div className="pgc-kpi-head">
+            <span className="pgc-kpi-label">Active flows</span>
+            <span className="pgc-icon-tile pgc-tile-pink" aria-hidden="true">
+              <Zap size={19} />
+            </span>
+          </div>
+          <div className="pgc-kpi-value">
+            <AnimatedCounter value={activeRulesCount} />
+          </div>
+          <p className="pgc-kpi-note">
+            A flow is an automatic reply setup. {rules.length} created in total.
+          </p>
+        </article>
+
+        <article className="stat-card glass glass-hover pgc-kpi">
+          <div className="pgc-kpi-head">
+            <span className="pgc-kpi-label">DMs left this month</span>
+            <span className="pgc-icon-tile pgc-tile-cyan" aria-hidden="true">
+              <Gauge size={19} />
+            </span>
+          </div>
+          <div className="pgc-kpi-value">
+            {!stats
+              ? '—'
+              : quotaRemaining !== null && quotaRemaining !== undefined
+                ? <AnimatedCounter value={quotaRemaining} />
+                : 'Unlimited'}
+          </div>
+          <p className="pgc-kpi-note">
+            {stats
+              ? planName
+                ? `On your ${planName} plan.`
+                : 'On your current plan.'
+              : 'Could not load your plan usage. Please retry above.'}
+          </p>
+        </article>
+
+        <article className="stat-card glass glass-hover pgc-kpi">
+          <div className="pgc-kpi-head">
+            <span className="pgc-kpi-label">Delivery rate</span>
+            <span className="pgc-icon-tile pgc-tile-green" aria-hidden="true">
+              <CheckCircle2 size={19} />
+            </span>
+          </div>
+          <div className="pgc-kpi-value">
+            {successRate !== null ? <AnimatedCounter value={successRate} suffix="%" /> : '—'}
+          </div>
+          <p className="pgc-kpi-note">
+            {successRate !== null
+              ? 'Share of your DMs that reached people\'s inbox.'
+              : 'No delivery data yet — it appears after your first DMs.'}
+          </p>
+        </article>
+      </section>
+
+      {/* Setup / insights + plan usage | quick actions */}
+      <div className="pgc-dash-grid">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+          {!setupComplete ? (
+            <section className="pgc-panel glass" aria-label="Finish setting up">
+              <div className="pgc-panel-head">
+                <h2 className="pgc-panel-title">Finish setting up</h2>
+                <p className="pgc-panel-sub">
+                  Three small steps and your DMs start sending themselves.
+                </p>
               </div>
+              <ol className="pgc-setup">
+                <li className={igConnected ? 'done' : 'next'}>
+                  <span className="pgc-setup-icon" aria-hidden="true">
+                    {igConnected ? <Check size={16} /> : '1'}
+                  </span>
+                  <span className="pgc-setup-body">
+                    <strong>Connect Instagram</strong>
+                    <span>
+                      {igConnected
+                        ? `Connected as @${igUsername || 'your account'}.`
+                        : 'Link your Creator or Business account using Instagram\'s official login.'}
+                    </span>
+                  </span>
+                  {!igConnected && (
+                    <button type="button" onClick={() => navigate('/connect')} className="neon-btn">
+                      Connect
+                    </button>
+                  )}
+                </li>
+                <li className={rules.length > 0 ? 'done' : igConnected ? 'next' : ''}>
+                  <span className="pgc-setup-icon" aria-hidden="true">
+                    {rules.length > 0 ? <Check size={16} /> : '2'}
+                  </span>
+                  <span className="pgc-setup-body">
+                    <strong>Create your first flow</strong>
+                    <span>
+                      {rules.length > 0
+                        ? `You have ${rules.length} flow${rules.length === 1 ? '' : 's'} ready.`
+                        : 'Pick a keyword people comment — like LINK — and write the DM they receive.'}
+                    </span>
+                  </span>
+                  {rules.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/rules')}
+                      className={igConnected ? 'neon-btn' : 'ghost-btn'}
+                    >
+                      Create flow
+                    </button>
+                  )}
+                </li>
+                <li>
+                  <span className="pgc-setup-icon" aria-hidden="true">3</span>
+                  <span className="pgc-setup-body">
+                    <strong>Test it in the demo</strong>
+                    <span>
+                      Try your keyword in the phone demo below to see the exact
+                      DM people will get.
+                    </span>
+                  </span>
+                  <a href="#pgc-simulator" className="ghost-btn" style={{ textDecoration: 'none' }}>
+                    Try demo
+                  </a>
+                </li>
+              </ol>
+            </section>
+          ) : insights.length > 0 ? (
+            <section className="pgc-panel glass" aria-label="Your automation at a glance">
+              <div className="pgc-panel-head">
+                <h2 className="pgc-panel-title">
+                  <Sparkles size={19} aria-hidden="true" />
+                  Your automation at a glance
+                </h2>
+                <p className="pgc-panel-sub">
+                  Patterns from your real DM activity over the last 30 days.
+                </p>
+              </div>
+              <div className="pgc-insight-grid">
+                {insights.map((insight) => (
+                  <div key={insight.label} className="pgc-insight">
+                    <div className="pgc-insight-label">{insight.label}</div>
+                    <div className="pgc-insight-value">{insight.value}</div>
+                    <div className="pgc-insight-note">{insight.note}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <section className="pgc-panel glass" aria-label="You are live">
+              <div className="pgc-panel-head" style={{ marginBottom: 0 }}>
+                <h2 className="pgc-panel-title">
+                  <CheckCircle2 size={19} aria-hidden="true" />
+                  You're live
+                </h2>
+                <p className="pgc-panel-sub">
+                  Instagram is connected and your flow is ready. When people
+                  comment your keyword, PinGuru sends the DM for you. Results
+                  will appear in Analytics.
+                </p>
+              </div>
+            </section>
+          )}
 
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Welcome back,{' '}
-                <span className="bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 dark:from-indigo-400 dark:via-violet-400 dark:to-cyan-400 bg-clip-text text-transparent">
-                  {displayName}
-                </span>
-                !
-              </h1>
-
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
-                {igStatus?.connected ? (
-                  <>
-                    Your direct message funnel is automating leads for{' '}
-                    <span className="font-mono text-cyan-400 font-semibold">@{igStatus.username || user?.instagram_username}</span>.
-                    Followers triggering keywords receive instant branded replies and trackable links within milliseconds.
-                  </>
+          {/* Plan usage */}
+          <section className="pgc-panel glass" aria-label="Plan usage">
+            <div className="pgc-panel-head">
+              <h2 className="pgc-panel-title">
+                {planName ? `${planName} plan` : 'Your plan'}
+              </h2>
+              <p className="pgc-panel-sub">DMs used this billing cycle.</p>
+            </div>
+            {!stats ? (
+              <p className="pgc-usage-note" style={{ marginTop: 0 }}>
+                — We could not load your plan usage. Please retry above.
+              </p>
+            ) : dmLimit === null ? (
+              <>
+                <div className="pgc-usage-big">Unlimited DMs</div>
+                <p className="pgc-usage-note">
+                  You've sent {dmsSent.toLocaleString('en-IN')} DMs this month,
+                  with no monthly cap on your plan.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="pgc-usage-head">
+                  <span className="pgc-usage-big">
+                    {dmsSent.toLocaleString('en-IN')} of {dmLimit.toLocaleString('en-IN')} DMs
+                  </span>
+                  <span className="chip">{usagePct}% used</span>
+                </div>
+                <div
+                  className="usage-bar-bg"
+                  role="progressbar"
+                  aria-label="DMs used this month"
+                  aria-valuemin={0}
+                  aria-valuemax={dmLimit}
+                  aria-valuenow={Math.min(dmsSent, dmLimit)}
+                >
+                  <div className="usage-bar-fill" style={{ width: `${usagePct ?? 0}%` }} />
+                </div>
+                <p className="pgc-usage-note">
+                  {quotaRemaining !== null && quotaRemaining !== undefined
+                    ? `${quotaRemaining.toLocaleString('en-IN')} DMs left this month.`
+                    : 'Your remaining DMs will show here.'}
+                  {usagePct !== null && usagePct >= 80
+                    ? ' You are close to your limit — upgrading keeps your DMs flowing.'
+                    : ''}
+                </p>
+              </>
+            )}
+            {stats && (
+              <div className="pgc-usage-cta">
+                {showUpgrade ? (
+                  <button type="button" onClick={() => navigate('/billing')} className="neon-btn">
+                    Upgrade plan
+                  </button>
                 ) : (
-                  <>
-                    Connect your Instagram Business or Creator account to start sending automated keyword replies and tracking lead conversion.
-                  </>
+                  <button type="button" onClick={() => navigate('/billing')} className="ghost-btn">
+                    Manage plan
+                  </button>
                 )}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0 pt-1 md:pt-0">
-              <button
-                onClick={() => navigate('/connect')}
-                className="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-zinc-200 text-sm font-semibold rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-              >
-                <Instagram className="w-4 h-4 text-pink-400" />
-                <span>{igStatus?.connected ? `@${igStatus.username || 'Connected'}` : 'Connect IG Account'}</span>
-              </button>
-              <button
-                onClick={() => navigate('/rules')}
-                className="flex-1 sm:flex-initial min-h-[42px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold rounded-xl shadow-[0_4px_16px_rgba(99,102,241,0.35)] hover:shadow-[0_6px_20px_rgba(99,102,241,0.5)] transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Plus className="w-4 h-4 stroke-[2.5]" />
-
-                <span>New Rule</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </Card3D>
-
-      {/* Bento KPI Metrics Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        {/* KPI 1 */}
-        <Card3D intensity={3} glowColor="rgba(99, 102, 241, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-600 dark:text-zinc-400">DMs Automated</span>
-              <div className="p-2 rounded-xl bg-indigo-500/10 text-cyan-600 dark:text-cyan-400 border border-indigo-500/20">
-                <MessageSquare className="w-4 h-4" />
               </div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
-                {dmsSent.toLocaleString()}
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
-                <TrendingUp className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
-                <span>This billing cycle</span>
-              </div>
-            </div>
-          </div>
-        </Card3D>
-
-        {/* KPI 2 */}
-        <Card3D intensity={3} glowColor="rgba(99, 102, 241, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Active Rules</span>
-              <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                <Zap className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
-                {activeRulesCount}
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-indigo-600 dark:text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
-                <span>{rules.length} total configured</span>
-              </div>
-            </div>
-          </div>
-        </Card3D>
-
-        {/* KPI 3 */}
-        <Card3D intensity={3} glowColor="rgba(168, 85, 247, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">DM Quota</span>
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                <Clock className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
-                {quotaRemaining !== null && quotaRemaining !== undefined ? quotaRemaining.toLocaleString() : 'Unlimited'}
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full px-2 py-0.5 mt-1.5 font-medium">
-                <span>{stats?.plan ? `${stats.plan.toUpperCase()} Tier` : 'Active'}</span>
-              </div>
-            </div>
-          </div>
-        </Card3D>
-
-        {/* KPI 4 */}
-        <Card3D intensity={3} glowColor="rgba(6, 182, 212, 0.15)">
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-xs dark:shadow-xl backdrop-blur-md hover:border-indigo-500/40 hover:-translate-y-1 transition-all duration-300 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400">Delivery Rate</span>
-              <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
-                {successRate}
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 rounded-full px-2 py-0.5 mt-1.5 font-semibold">
-                <span>Meta API 100% policy-safe</span>
-              </div>
-            </div>
-          </div>
-        </Card3D>
-      </div>
-
-      {/* Main Interactive Studio: Live Simulator & Rules */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2 border-t border-slate-200 dark:border-white/5">
-        {/* Left Column: Live Trigger & Keyword Simulator */}
-        <div className="lg:col-span-6 space-y-4">
-          <div className="flex items-center justify-between px-1">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
-                Live DM Simulator
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-zinc-400">
-                Test keywords in real-time against your active automation rules.
-              </p>
-            </div>
-          </div>
-
-          <TriggerSimulator 
-            rules={rules} 
-            instagramUsername={igStatus?.username || user?.instagram_username || 'yourbrand'} 
-          />
+            )}
+          </section>
         </div>
 
-        {/* Right Column: Active Rules Quick Studio */}
-        <div className="lg:col-span-6 space-y-4">
-          <div className="flex items-center justify-between px-1">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                <Zap className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
-                Active Automation Rules
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-zinc-400">
-                Toggle live rules or build new keyword responders.
-              </p>
-            </div>
-
-            <button
-              onClick={() => navigate('/rules')}
-              className="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 flex items-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>Manage all ({rules.length})</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+        {/* Quick actions */}
+        <section className="pgc-panel glass" aria-label="Quick actions">
+          <div className="pgc-panel-head">
+            <h2 className="pgc-panel-title">Quick actions</h2>
+            <p className="pgc-panel-sub">The things you'll do most, one tap away.</p>
+          </div>
+          <div className="pgc-quick-grid">
+            <button type="button" className="pgc-quick" onClick={() => navigate('/rules')}>
+              <span className="pgc-icon-tile pgc-tile-violet" aria-hidden="true">
+                <Plus size={19} />
+              </span>
+              <strong>New flow</strong>
+              <span>Keyword in, automatic DM out.</span>
+            </button>
+            <button type="button" className="pgc-quick" onClick={() => navigate('/connect')}>
+              <span className="pgc-icon-tile pgc-tile-pink" aria-hidden="true">
+                <Instagram size={19} />
+              </span>
+              <strong>{igConnected ? 'Instagram account' : 'Connect Instagram'}</strong>
+              <span>
+                {igConnected
+                  ? `Connected as @${igUsername || 'your account'}.`
+                  : 'Link your account to start sending.'}
+              </span>
+            </button>
+            <button type="button" className="pgc-quick" onClick={() => navigate('/analytics')}>
+              <span className="pgc-icon-tile pgc-tile-cyan" aria-hidden="true">
+                <BarChart3 size={19} />
+              </span>
+              <strong>See results</strong>
+              <span>DMs sent and delivered, day by day.</span>
+            </button>
+            <button type="button" className="pgc-quick" onClick={() => navigate('/contacts')}>
+              <span className="pgc-icon-tile pgc-tile-green" aria-hidden="true">
+                <Users size={19} />
+              </span>
+              <strong>Your contacts</strong>
+              <span>People who messaged you through PinGuru.</span>
             </button>
           </div>
 
-          <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 backdrop-blur-md shadow-xs dark:shadow-xl space-y-3">
-            {rules.length === 0 ? (
-              <div className="py-12 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center mx-auto">
-                  <Zap className="w-6 h-6" />
+          {setupComplete && insights.length > 0 && (
+            <div style={{ marginTop: 18 }}>
+              <div className="pgc-insight">
+                <div className="pgc-insight-label" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <CalendarDays size={15} aria-hidden="true" /> Next step
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">No Rules Configured</h3>
-                <p className="text-xs text-slate-600 dark:text-zinc-400 max-w-xs mx-auto">
-                  Create your first automation rule to begin responding to Instagram DMs and comments automatically.
+                <div className="pgc-insight-note" style={{ marginTop: 0, fontSize: '0.875rem' }}>
+                  Post a reel and ask people to comment your keyword — then
+                  watch the DMs land in Analytics.
+                </div>
+              </div>
+            </div>
+          )}
+          {setupComplete && insights.length === 0 && (
+            <div style={{ marginTop: 18 }}>
+              <div className="pgc-insight">
+                <div className="pgc-insight-label" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Clock3 size={15} aria-hidden="true" /> Waiting for your first DMs
+                </div>
+                <div className="pgc-insight-note" style={{ marginTop: 0, fontSize: '0.875rem' }}>
+                  Insights like your busiest day appear here once people start
+                  triggering your keywords.
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Simulator + flows */}
+      <div className="pgc-dash-grid">
+        <section id="pgc-simulator" aria-label="Test your flows in the demo">
+          <div className="pgc-section-head glass">
+            <div>
+              <h2 className="pgc-panel-title">
+                <Sparkles size={19} aria-hidden="true" />
+                Test your flows
+              </h2>
+              <p className="pgc-panel-sub">
+                A demo phone — type a keyword and see the DM people would get.
+                Nothing is sent to Instagram.
+              </p>
+            </div>
+            <span className="chip">Demo</span>
+          </div>
+          <TriggerSimulator
+            rules={rules}
+            instagramUsername={igStatus?.username || user?.instagram_username || 'yourbrand'}
+          />
+        </section>
+
+        <section aria-label="Your flows">
+          <div className="pgc-section-head glass">
+            <div>
+              <h2 className="pgc-panel-title">
+                <Zap size={19} aria-hidden="true" />
+                Your flows
+              </h2>
+              <p className="pgc-panel-sub">
+                Switch a flow on or off. Paused flows stop replying until you
+                turn them back on.
+              </p>
+            </div>
+            <button type="button" onClick={() => navigate('/rules')} className="pgc-manage-link">
+              Manage all ({rules.length}) <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="pgc-panel glass">
+            {rules.length === 0 ? (
+              <div className="empty-state" style={{ textAlign: 'center', padding: '28px 16px' }}>
+                <span
+                  className="pgc-icon-tile pgc-tile-violet"
+                  aria-hidden="true"
+                  style={{ margin: '0 auto 14px', width: 52, height: 52, borderRadius: 16 }}
+                >
+                  <Zap size={24} />
+                </span>
+                <h3 style={{ margin: '0 0 8px', fontSize: '1.0625rem', fontWeight: 800 }}>
+                  No flows yet
+                </h3>
+                <p className="pgc-panel-sub" style={{ maxWidth: '38ch', margin: '0 auto 18px' }}>
+                  Create your first flow: choose a keyword like LINK, write the
+                  DM, and PinGuru sends it automatically.
                 </p>
                 <button
+                  type="button"
                   onClick={() => navigate('/rules')}
-                  className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold rounded-xl shadow-md transition-all cursor-pointer"
+                  className="neon-btn"
+                  style={{ minHeight: 48, padding: '0 20px', justifyContent: 'center' }}
                 >
-                  Create Rule Now
+                  <Plus size={17} aria-hidden="true" /> Create your first flow
                 </button>
               </div>
             ) : (
-              rules.slice(0, 5).map((rule) => (
-                <div
-                  key={rule.id}
-                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#09090B]/60 border border-slate-200/80 dark:border-white/5 hover:border-indigo-500/40 transition-all flex items-center justify-between gap-3 group"
-                >
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{rule.name}</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 capitalize font-semibold">
-                        {rule.trigger_type.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      {(rule.keywords || []).slice(0, 3).map((kw) => (
-                        <span key={kw} className="text-[10px] font-mono text-slate-700 dark:text-zinc-300 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded">
-                          #{kw}
+              <div className="pgc-flow-list">
+                {rules.slice(0, 5).map((rule) => (
+                  <div key={rule.id} className="pgc-flow-row">
+                    <div className="pgc-flow-body">
+                      <div className="pgc-flow-name">
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{rule.name}</span>
+                        <span className="chip" style={{ flexShrink: 0, textTransform: 'capitalize' }}>
+                          {rule.trigger_type.replace('_', ' ')}
                         </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <button
-                      onClick={() => handleToggleRule(rule.id)}
-                      className="min-h-[36px] min-w-[48px] flex items-center justify-center cursor-pointer"
-                    >
-                      <div
-                        className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-all ${
-                          rule.is_active 
-                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 justify-end shadow-[0_0_8px_rgba(99,102,241,0.4)]' 
-                            : 'bg-slate-300 dark:bg-white/10 justify-start'
-                        }`}
-                      >
-                        <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
                       </div>
+                      <div className="pgc-flow-kws">
+                        {(rule.keywords || []).slice(0, 3).map((kw) => (
+                          <span key={kw} className="pgc-kw">{kw}</span>
+                        ))}
+                        {(rule.keywords || []).length > 3 && (
+                          <span className="pgc-kw">+{(rule.keywords || []).length - 3} more</span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={rule.is_active}
+                      aria-label={`${rule.is_active ? 'Pause' : 'Activate'} flow ${rule.name}`}
+                      disabled={togglingIds.has(rule.id)}
+                      onClick={() => handleToggleRule(rule.id)}
+                      className="pgc-switch-btn"
+                    >
+                      <span className={`pgc-switch-track ${rule.is_active ? 'on' : ''}`} aria-hidden="true">
+                        <span className="pgc-switch-thumb" />
+                      </span>
                     </button>
                   </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

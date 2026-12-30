@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { storage } from '../lib/storage';
 
 export type Theme = 'dark' | 'light';
 
@@ -14,11 +15,14 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    // Check saved theme in localStorage
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'dark' || saved === 'light') return saved;
+    // The inline pre-paint script in index.html already resolved the theme
+    // onto <html data-theme>; trust it first so there is no flash or flip.
+    if (typeof document !== 'undefined') {
+      const preset = document.documentElement.getAttribute('data-theme');
+      if (preset === 'dark' || preset === 'light') return preset;
     }
+    const saved = storage.get(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
     // Default to dark luxury theme
     return 'dark';
   });
@@ -40,11 +44,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     applyTheme(theme);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore localStorage write failures (e.g. private mode)
-    }
+    storage.set(THEME_STORAGE_KEY, theme);
+    // Keep the pre-paint background in sync for the next load.
+    document.documentElement.style.backgroundColor = theme === 'dark' ? '#09090B' : '#F8FAFC';
   }, [theme]);
 
   const setTheme = (t: Theme) => {

@@ -1,17 +1,47 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Instagram, 
-  Share2, 
-  CheckCircle2, 
-  RefreshCw, 
-  ShieldCheck, 
-  Radio, 
+import {
+  Instagram,
+  CheckCircle2,
+  RefreshCw,
+  ShieldCheck,
   Unlink,
-  AlertCircle
+  AlertCircle,
+  ArrowRight,
+  MessageSquare,
+  AtSign,
+  UserRound,
+  Webhook,
 } from 'lucide-react';
-import { Card3D } from '../components/ui/Card3D';
 import { getInstagramStatus, getInstagramAuthUrl, disconnectInstagram, refreshInstagramToken } from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import '../styles/connect.css';
+
+const PERMISSIONS = [
+  {
+    scope: 'instagram_manage_messages',
+    title: 'Send & receive DMs',
+    description: 'So PinGuru can reply to DMs and comments for you, automatically.',
+    icon: <MessageSquare size={17} aria-hidden="true" />,
+  },
+  {
+    scope: 'pages_read_engagement',
+    title: 'Read comments & story replies',
+    description: 'So a comment like “LINK” or a story reply can start your automation.',
+    icon: <AtSign size={17} aria-hidden="true" />,
+  },
+  {
+    scope: 'pages_manage_metadata',
+    title: 'Get notified instantly',
+    description: 'Meta pings PinGuru the moment something happens, so replies go out in seconds.',
+    icon: <Webhook size={17} aria-hidden="true" />,
+  },
+  {
+    scope: 'instagram_basic',
+    title: 'See your profile basics',
+    description: 'Your username and profile photo, so you can confirm the right account is connected.',
+    icon: <UserRound size={17} aria-hidden="true" />,
+  },
+];
 
 export const ConnectPage: React.FC = () => {
   const { showToast } = useToast();
@@ -33,6 +63,7 @@ export const ConnectPage: React.FC = () => {
     setError(null);
     try {
       const data = await getInstagramStatus();
+      if (!data) throw new Error('Session expired. Please sign in again.');
       setStatus(data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to retrieve Instagram status');
@@ -55,7 +86,7 @@ export const ConnectPage: React.FC = () => {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to initiate Meta OAuth';
-      showToast(msg);
+      showToast(msg, 'error');
       setIsActionLoading(false);
     }
   };
@@ -71,7 +102,7 @@ export const ConnectPage: React.FC = () => {
       await fetchStatus();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to disconnect account';
-      showToast(msg);
+      showToast(msg, 'error');
     } finally {
       setIsActionLoading(false);
     }
@@ -85,7 +116,7 @@ export const ConnectPage: React.FC = () => {
       await fetchStatus();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to refresh token';
-      showToast(msg);
+      showToast(msg, 'error');
     } finally {
       setIsActionLoading(false);
     }
@@ -93,176 +124,216 @@ export const ConnectPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="h-64 rounded-2xl bg-[#121218]/80 animate-pulse border border-white/10 backdrop-blur-md" />
-        <div className="h-48 rounded-2xl bg-[#121218]/80 animate-pulse border border-white/10 backdrop-blur-md" />
+      <div className="connect-page" role="status" aria-label="Loading Instagram status">
+        <div className="skeleton connect-skeleton-hero" />
+        <div className="skeleton connect-skeleton-card" />
       </div>
     );
   }
 
+  if (error && !status) {
+    return (
+      <div className="connect-page">
+        <div className="glass connect-error-card" role="alert">
+          <AlertCircle size={36} aria-hidden="true" />
+          <h2>Couldn&apos;t check your Instagram connection</h2>
+          <p>{error}</p>
+          <button type="button" onClick={fetchStatus} className="neon-btn connect-retry-btn">
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const connected = Boolean(status?.connected);
+  const tokenExpiry = (() => {
+    if (!status?.token_expires_at) return null;
+    const date = new Date(status.token_expires_at);
+    return Number.isNaN(date.getTime())
+      ? status.token_expires_at
+      : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  })();
+
+  const steps = [
+    {
+      title: 'Use a Creator or Business account',
+      desc: 'In the Instagram app: Settings → Account type. Personal accounts can’t use automation — switching is free and takes a minute.',
+      done: connected,
+    },
+    {
+      title: 'Approve on Meta',
+      desc: 'Tap connect below. Meta (Instagram’s parent company) asks you to approve — PinGuru never sees your password.',
+      done: connected,
+    },
+    {
+      title: 'Your automations go live',
+      desc: 'Come back here, create a flow, and PinGuru starts replying to comments and DMs for you.',
+      done: connected,
+    },
+  ];
+
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="connect-page">
+      <div className="connect-header">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <div className="p-2 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 text-white shadow-md shadow-purple-500/20">
-              <Instagram className="w-5 h-5 text-white" />
-            </div>
-            <span>Instagram & Meta Integration</span>
+          <h1 className="page-title connect-title">
+            <span className="connect-title-icon"><Instagram size={20} aria-hidden="true" /></span>
+            Connect Instagram
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Connect your Instagram Business or Creator account to enable real-time DM & comment automation.
+          <p className="page-subtitle">
+            One secure connection through Meta, and PinGuru can reply to your
+            comments and DMs automatically.
           </p>
         </div>
-
-        <div className="flex items-center gap-2.5">
-          {status?.connected && (
-            <button
-              onClick={handleRefreshToken}
-              disabled={isActionLoading}
-              className="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white text-sm font-semibold rounded-xl border border-slate-200 dark:border-white/10 transition-colors flex items-center justify-center gap-1.5 active:scale-95 shadow-xs disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-indigo-400 ${isActionLoading ? 'animate-spin' : ''}`} />
-              <span>Refresh Token</span>
-            </button>
-          )}
-
-          {status?.connected ? (
-            <button
-              onClick={handleDisconnect}
-              disabled={isActionLoading}
-              className="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-sm font-semibold rounded-xl border border-rose-500/30 transition-colors flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
-              <Unlink className="w-3.5 h-3.5" />
-              <span>Disconnect</span>
-            </button>
-          ) : (
-            <button
-              onClick={handleConnect}
-              disabled={isActionLoading}
-              className="flex-1 sm:flex-initial min-h-[42px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold rounded-xl shadow-[0_8px_20px_-4px_rgba(99,102,241,0.4)] hover:shadow-[0_12px_24px_-4px_rgba(124,58,237,0.5)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{isActionLoading ? 'Connecting...' : 'Connect Instagram Account'}</span>
-            </button>
-          )}
-        </div>
+        <span className={`chip connect-status-chip ${connected ? 'is-connected' : ''}`}>
+          {connected ? '● Connected' : 'Not connected'}
+        </span>
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-xs text-rose-400 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+        <div className="connect-inline-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Main Connection Status 3D Card */}
-      <Card3D intensity={4} glowColor="rgba(99, 102, 241, 0.12)">
-        <div className="bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-xs dark:shadow-xl space-y-6 backdrop-blur-md">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-200 dark:border-white/10">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-[2.5px] shadow-lg shadow-purple-500/20 shrink-0">
-                <div className="w-full h-full bg-white dark:bg-[#181822] rounded-[13px] flex items-center justify-center text-slate-900 dark:text-white text-xl font-black">
-                  {status?.username ? status.username.slice(0, 2).toUpperCase() : 'IG'}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-mono">
-                    {status?.connected ? `@${status.username}` : 'No Account Connected'}
-                  </h2>
-                  <span
-                    className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full font-bold border ${
-                      status?.connected
-                        ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 shadow-[0_0_10px_rgba(6,182,212,0.15)]'
-                        : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-white/10'
-                    }`}
-                  >
-                    {status?.connected ? 'Connected' : 'Disconnected'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
-                  {status?.connected
-                    ? `Account ID: ${status.user_id || 'Meta Verified'}`
-                    : 'Click "Connect Instagram Account" to authorize PinGuru via Meta OAuth.'}
-                </p>
-              </div>
-            </div>
-
-            {/* Read-only Live Indicator Grid */}
-            <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-              <div className="bg-slate-50 dark:bg-[#181822] p-3.5 rounded-xl border border-slate-200 dark:border-white/10">
-                <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase block font-sans font-bold">API State</span>
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold flex items-center gap-1.5 mt-1 text-[11px]">
-                  <Radio className="w-3 h-3 animate-pulse text-cyan-500 dark:text-cyan-400" />
-                  {status?.connected ? 'Active & Live' : 'Standby'}
-                </span>
-              </div>
-              <div className="bg-slate-50 dark:bg-[#181822] p-3.5 rounded-xl border border-slate-200 dark:border-white/10">
-                <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase block font-sans font-bold">Token Expiry</span>
-                <span className="text-slate-800 dark:text-zinc-300 font-medium mt-1 block truncate text-[11px]">
-                  {status?.token_expires_at || (status?.connected ? '60 Days Lifetime' : 'N/A')}
-                </span>
-              </div>
+      {/* Account card */}
+      <section className="glass connect-account-card" aria-label="Instagram account status">
+        <div className="connect-account-main">
+          <div className="connect-avatar-ring">
+            <div className="connect-avatar">
+              {status?.profile_picture ? (
+                <img
+                  src={status.profile_picture}
+                  alt={status.username ? `@${status.username} profile picture` : 'Instagram profile picture'}
+                />
+              ) : status?.username ? status.username.slice(0, 2).toUpperCase() : 'IG'}
             </div>
           </div>
-
-          {/* Permissions & Scopes Matrix */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
-                Approved Meta Graph API Permissions
-              </h3>
-              <span className="text-[11px] text-cyan-600 dark:text-cyan-400 font-mono font-bold">
-                {status?.connected ? 'Active' : 'Pending Authorization'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {[
-                {
-                  scope: 'instagram_manage_messages',
-                  description: 'Send and receive direct messages, replies, and quick replies.',
-                },
-                {
-                  scope: 'pages_manage_metadata',
-                  description: 'Subscribe to webhooks and verify page webhook endpoints.',
-                },
-                {
-                  scope: 'pages_read_engagement',
-                  description: 'Read comments, reactions, and story mention metadata.',
-                },
-                {
-                  scope: 'instagram_basic',
-                  description: 'Access basic Instagram account profile and follower metrics.',
-                },
-              ].map((p) => (
-                <div 
-                  key={p.scope}
-                  className="p-4 bg-slate-50 dark:bg-[#181822] border border-slate-200 dark:border-white/10 rounded-xl space-y-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-indigo-600 dark:text-indigo-400 font-bold truncate">
-                      {p.scope}
-                    </span>
-                    <CheckCircle2 className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                  </div>
-                  <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-normal">
-                    {p.description}
-                  </p>
-                </div>
-              ))}
-            </div>
+          <div className="connect-account-copy">
+            <h2 className="connect-username">
+              {connected
+                ? (status?.username ? `@${status.username}` : 'Instagram account connected')
+                : 'No account connected yet'}
+            </h2>
+            <p className="connect-account-meta">
+              {connected
+                ? `Account ID: ${status?.user_id || 'not reported by Meta'}`
+                : 'Connect below to start automating comments and DMs.'}
+            </p>
+            {connected && (
+              <p className="connect-account-meta">
+                Connection valid until: {tokenExpiry || 'not reported by Meta'}
+              </p>
+            )}
           </div>
         </div>
-      </Card3D>
 
-      {/* Security & Architecture Marker */}
-      <div className="p-4 bg-white/90 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 rounded-2xl text-[11px] text-slate-600 dark:text-zinc-400 flex items-center gap-2 backdrop-blur-md shadow-xs dark:shadow-xl">
-        <ShieldCheck className="w-4 h-4 text-cyan-500 dark:text-cyan-400 shrink-0" />
-        <span>Meta Graph API v20.0 official connection. End-to-end webhook verification managed automatically.</span>
-      </div>
+        <div className="connect-actions">
+          {connected ? (
+            <>
+              <button
+                type="button"
+                onClick={handleRefreshToken}
+                disabled={isActionLoading}
+                className="ghost-btn connect-action-btn"
+              >
+                <RefreshCw size={15} className={isActionLoading ? 'animate-spin' : ''} aria-hidden="true" />
+                <span>Refresh connection</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleConnect}
+                disabled={isActionLoading}
+                className="ghost-btn connect-action-btn"
+              >
+                <Instagram size={15} aria-hidden="true" />
+                <span>{isActionLoading ? 'Opening Meta…' : 'Reconnect'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDisconnect}
+                disabled={isActionLoading}
+                className="ghost-btn connect-action-btn is-danger"
+              >
+                <Unlink size={15} aria-hidden="true" />
+                <span>Disconnect</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={handleConnect}
+              disabled={isActionLoading}
+              className="neon-btn connect-cta-btn"
+            >
+              <Instagram size={16} aria-hidden="true" />
+              <span>{isActionLoading ? 'Opening Meta…' : 'Connect Instagram account'}</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {connected && (
+          <p className="help-text connect-disconnect-note">
+            Disconnecting pauses every automation until you reconnect. Your flows and contacts stay saved.
+          </p>
+        )}
+      </section>
+
+      {/* How it works */}
+      <section className="glass connect-steps-card" aria-label="How connecting works">
+        <h2 className="connect-section-title">How it works</h2>
+        <ol className="connect-steps">
+          {steps.map((step, index) => (
+            <li key={step.title} className={`connect-step ${step.done ? 'is-done' : ''}`}>
+              <span className="connect-step-number" aria-hidden="true">
+                {step.done ? <CheckCircle2 size={17} /> : index + 1}
+              </span>
+              <div>
+                <p className="connect-step-title">
+                  {step.title}
+                  {step.done && <span className="connect-step-done-label">Done</span>}
+                </p>
+                <p className="connect-step-desc">{step.desc}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Permissions, in plain words */}
+      <section className="glass connect-permissions-card" aria-label="Permissions PinGuru asks Meta for">
+        <div className="connect-permissions-head">
+          <h2 className="connect-section-title">What you approve on Meta</h2>
+          <span className="chip">{connected ? 'Approved' : 'Asked during connect'}</span>
+        </div>
+        <p className="connect-permissions-intro">
+          {connected
+            ? 'These are the permissions your account has granted. You can remove them anytime from Instagram settings.'
+            : 'Meta will show you these four permissions before anything is connected. Nothing is granted until you tap approve.'}
+        </p>
+        <div className="connect-permissions-grid">
+          {PERMISSIONS.map((permission) => (
+            <div key={permission.scope} className="connect-permission">
+              <div className="connect-permission-head">
+                <span className="connect-permission-icon">{permission.icon}</span>
+                <p className="connect-permission-title">{permission.title}</p>
+                {connected && <CheckCircle2 size={16} className="connect-permission-check" aria-label="Approved" />}
+              </div>
+              <p className="connect-permission-desc">{permission.description}</p>
+              <p className="connect-permission-scope">{permission.scope}</p>
+            </div>
+          ))}
+        </div>
+        <p className="connect-security-note">
+          <ShieldCheck size={15} aria-hidden="true" />
+          <span>
+            Official Meta connection — no password sharing, no unofficial tools.
+            Automations only reply inside Meta’s 24-hour messaging window.
+          </span>
+        </p>
+      </section>
     </div>
   );
 };

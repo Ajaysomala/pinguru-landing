@@ -4,61 +4,79 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
 import { useToast } from '../../context/ToastContext';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface AppShellProps {
   children: React.ReactNode;
   user?: unknown;
+  authError?: string | null;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({ children }) => {
+/**
+ * App frame. The aurora background is mounted once globally by App.tsx
+ * (.aurora-bg, fixed, z-index -1); this shell stays transparent so it
+ * shows through, and page content sits on glass surfaces above it.
+ */
+export const AppShell: React.FC<AppShellProps> = ({ children, authError }) => {
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
-  const { toastMessage } = useToast();
+  const { toastMessage, toastVariant } = useToast();
 
   const handleOpenNewRuleModal = () => {
     navigate('/rules?create=1');
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--color-canvas)] text-[var(--color-text)] antialiased selection:bg-indigo-500/30 selection:text-indigo-200 relative font-sans transition-colors duration-200">
-      {/* Atmospheric Ambient Orbs (GPU-accelerated background lighting layer) */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-        {/* Orb 1 (Top-Left): Indigo Violet */}
-        <div className="absolute -top-32 -left-32 w-[520px] h-[520px] bg-gradient-to-br from-indigo-600/30 via-purple-600/20 to-transparent opacity-60 rounded-full blur-[140px] transform-gpu animate-float-slow" />
-        {/* Orb 2 (Top-Right): Electric Violet / Purple */}
-        <div className="absolute -top-20 -right-20 w-[480px] h-[480px] bg-gradient-to-bl from-violet-600/25 via-purple-600/20 to-transparent opacity-50 rounded-full blur-[130px] transform-gpu animate-pulse-glow" />
-        {/* Orb 3 (Bottom-Center): Neon Cyan Glow */}
-        <div className="absolute -bottom-32 left-1/3 w-[450px] h-[450px] bg-gradient-to-t from-cyan-500/20 via-indigo-600/15 to-transparent opacity-40 rounded-full blur-[150px] transform-gpu animate-float-gentle" />
-      </div>
+    <div className="flex h-dvh w-full overflow-hidden bg-transparent text-[var(--text-1)] antialiased relative font-sans">
+      <a
+        href="#pg-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:px-4 focus:py-2.5 focus:rounded-full focus:bg-violet-700 focus:text-white focus:font-bold"
+      >
+        Skip to content
+      </a>
 
       {/* Workspace Sidebar (Desktop) */}
-      <Sidebar 
-        collapsed={collapsed} 
-        onToggleCollapse={() => setCollapsed(!collapsed)} 
+      <Sidebar
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed(!collapsed)}
       />
 
       {/* Main Viewport */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10">
-        {/* Top Header */}
         <Header onOpenNewRuleModal={handleOpenNewRuleModal} />
 
-        {/* Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-8 lg:px-12 py-8 lg:py-12 pb-24 md:pb-12 max-w-7xl w-full mx-auto">
+        <main
+          id="pg-main-content"
+          tabIndex={-1}
+          className="pg-app-scroll flex-1 overflow-y-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-8 lg:py-10 max-w-7xl w-full mx-auto outline-none"
+        >
+          {authError && (
+            <div className="mb-4 p-3.5 rounded-2xl border border-amber-400/50 bg-amber-400/10 backdrop-blur-md text-sm font-medium text-amber-900 dark:text-amber-200 flex items-center gap-2" role="status">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Connection hiccup — some data may be stale. You are still signed in.</span>
+            </div>
+          )}
           {children}
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (< 768px) */}
+      {/* Mobile floating bottom navigation (< 1024px) */}
       <MobileBottomNav />
 
       {/* Toast Alert Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 bg-[#121218]/95 backdrop-blur-xl border border-white/10 text-white text-xs px-4 py-3 rounded-2xl shadow-[0_12px_36px_-4px_rgba(0,0,0,0.8)] flex items-center gap-2.5 animate-in slide-in-from-bottom-2 duration-200 font-medium">
-          <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <div aria-live={toastVariant === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
+        {toastMessage && (
+          <div
+            role={toastVariant === 'error' ? 'alert' : 'status'}
+            className={`toast ${toastVariant === 'error' ? 'toast-error' : 'toast-success'} fixed bottom-28 lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-[60] animate-fade-up`}
+          >
+            {toastVariant === 'error'
+              ? <AlertCircle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0" aria-hidden="true" />
+              : <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />}
+            <span className="min-w-0">{toastMessage}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

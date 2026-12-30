@@ -11,7 +11,7 @@ const LINKS = [
 
 /** "Built by" credit with the builder's public profiles. */
 export const BuiltByCard: React.FC = () => (
-  <aside className="built-by-card" aria-labelledby="built-by-title">
+  <aside className="built-by-card glass glass-hover" aria-labelledby="built-by-title">
     <div className="built-by-avatar" aria-hidden="true">SA</div>
     <div className="built-by-text">
       <h2 id="built-by-title" className="built-by-title">Built by Somala Ajay</h2>

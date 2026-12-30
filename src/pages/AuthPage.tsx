@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { 
-  Sparkles, 
-  ArrowRight, 
-  Lock, 
-  Mail, 
-  User, 
-  ShieldCheck, 
-  Eye, 
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Lock,
+  Mail,
+  User,
+  ShieldCheck,
+  Eye,
   EyeOff,
   Briefcase,
-  AlertCircle
+  AlertCircle,
+  MessageCircle,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import { loginUser, registerUser } from '../lib/api';
-import { Card3D } from '../components/ui/Card3D';
+import { storage } from '../lib/storage';
+import { setPendingRegistrationPassword, clearPendingRegistrationPassword } from '../lib/pendingRegistration';
+import '../styles/auth.css';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
@@ -22,14 +25,15 @@ interface AuthPageProps {
 
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refresh } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
 
   // Login form state - clean defaults
   const [loginEmail, setLoginEmail] = useState(() => {
-    const saved = localStorage.getItem('pg_verified_email');
+    const saved = storage.get('pg_verified_email');
     if (saved) {
-      localStorage.removeItem('pg_verified_email');
+      storage.remove('pg_verified_email');
       return saved;
     }
     return '';
@@ -58,19 +62,31 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
+    // Any password held from an earlier registration attempt in this tab
+    // is stale once the user goes through sign-in instead; if they are
+    // sent to verify, that screen asks them to enter it again.
+    clearPendingRegistrationPassword();
 
     setIsLoading(true);
     try {
       await loginUser(loginEmail, loginPassword);
-      await refresh();
-      navigate('/dashboard');
+      const status = await refresh();
+      if (status !== 'ok') {
+        // Login succeeded but the profile probe failed (500/offline):
+        // stay here with an honest message instead of bouncing via /dashboard.
+        setErrorMsg('Signed in, but we could not load your workspace. Please try again in a moment.');
+        return;
+      }
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from.startsWith('/') && !from.startsWith('//') ? from : '/dashboard');
     } catch (err: unknown) {
       // Rate limiting (429) and Google-only accounts are enforced by the backend; show its message as-is.
       const msg = err instanceof Error ? err.message : 'Invalid credentials';
       setErrorMsg(msg);
       if (msg.toLowerCase().includes('not verified')) {
-        localStorage.setItem('pg_verify_email', loginEmail);
+        storage.set('pg_verify_email', loginEmail);
         setTimeout(() => navigate(`/verify?email=${encodeURIComponent(loginEmail)}`), 1500);
       }
     } finally {
@@ -80,6 +96,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
 
     if (!regEmail.trim() || !regPassword.trim() || !regFirstName.trim()) {
@@ -92,10 +109,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
       return;
     }
 
+    clearPendingRegistrationPassword();
     setIsLoading(true);
     try {
-      await registerUser(regEmail, regPassword, regFirstName.trim(), regLastName.trim(), regCategory);
-      localStorage.setItem('pg_verify_email', regEmail);
+      await registerUser(regEmail, regFirstName.trim(), regLastName.trim(), regCategory);
+      // Password stays in memory only (never web storage) and is sent
+      // with the OTP verification, where the backend saves it. If the
+      // page is refreshed before verifying, the verify screen asks for
+      // it again instead of reading it back from storage.
+      setPendingRegistrationPassword(regEmail, regPassword);
+      storage.set('pg_verify_email', regEmail);
       navigate(`/verify?email=${encodeURIComponent(regEmail)}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed';
@@ -107,284 +130,302 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
   const strength = calculatePasswordStrength(mode === 'login' ? loginPassword : regPassword);
 
-  return (
-    <div className="min-h-screen w-full bg-[#F8FAFC] dark:bg-[#09090B] flex flex-col justify-center items-center p-4 sm:p-6 lg:p-8 relative overflow-hidden selection:bg-violet-500/20 selection:text-violet-700">
-      {/* 3D Ambient Glowing Mesh Background Orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-24 -left-24 w-[450px] h-[450px] rounded-full bg-[#C084FC] opacity-25 blur-[140px] transform-gpu" />
-        <div className="absolute top-1/4 -right-24 w-[400px] h-[400px] rounded-full bg-[#F472B6] opacity-20 blur-[130px] transform-gpu" />
-        <div className="absolute -bottom-24 left-1/3 w-[450px] h-[450px] rounded-full bg-[#38BDF8] opacity-15 blur-[150px] transform-gpu" />
-      </div>
+  const passwordToggle = (
+    <button
+      type="button"
+      onClick={() => setShowPassword(!showPassword)}
+      aria-label={showPassword ? 'Hide password' : 'Show password'}
+      aria-pressed={showPassword}
+      className="pgc-icon-btn"
+    >
+      {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+    </button>
+  );
 
-      {/* Main Container */}
-      <div className="w-full max-w-md space-y-6 relative z-10">
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center justify-center w-14 h-14 rounded-3xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-pink-500 shadow-lg shadow-violet-500/25 p-[2px] mb-1 group hover:scale-105 transition-transform">
-            <div className="w-full h-full bg-white dark:bg-[#121218] rounded-[22px] flex items-center justify-center text-violet-600 shadow-inner">
-              <Sparkles className="w-7 h-7 text-violet-600 dark:text-violet-400 group-hover:rotate-12 transition-transform" />
-            </div>
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            PinGuru{' '}
-            <span className="bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-600 bg-clip-text text-transparent">
-              Automation
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 max-w-xs mx-auto">
-            Instagram Direct Message & Comment automation for creators, brands, and agencies.
+  return (
+    <div className="pgc-auth pgc-page">
+      {/* Showcase side (desktop): animated example of a comment → DM */}
+      <section className="pgc-auth-showcase" aria-label="How PinGuru works">
+        <Link to="/" className="pgc-brand">
+          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <span>PinGuru</span>
+        </Link>
+
+        <div className="glass pgc-showcase-panel">
+          <h2 className="pgc-showcase-title">
+            Comments in.{' '}
+            <span className="gradient-text">DMs out.</span>
+            <br />
+            Automatically.
+          </h2>
+          <p className="pgc-showcase-copy" style={{ marginTop: 14 }}>
+            Someone comments a keyword — the word you choose, like “LINK” — and
+            PinGuru instantly sends them a DM with your link, price list or offer.
+            No manual replying, even while you sleep.
           </p>
         </div>
 
-        {/* 3D Auth Card */}
-        <Card3D intensity={6} glowColor="rgba(124, 58, 237, 0.08)">
-          <div className="bg-white/95 dark:bg-[#121218]/90 border border-slate-200/80 dark:border-white/10 rounded-[32px] p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.02),0_16px_40px_-6px_rgba(0,0,0,0.06)] dark:shadow-2xl space-y-6 backdrop-blur-xl">
-            {/* Segmented Auth Mode Switcher */}
-            <div className="bg-slate-100/90 dark:bg-white/5 p-1.5 rounded-2xl border border-slate-200/60 dark:border-white/10 flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg(null);
-                }}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] flex items-center justify-center ${
-                  mode === 'login'
-                    ? 'bg-white dark:bg-[#1e1e2d] text-slate-900 dark:text-white shadow-sm border border-slate-200/40 dark:border-white/10'
-                    : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('register');
-                  setErrorMsg(null);
-                }}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[44px] flex items-center justify-center ${
-                  mode === 'register'
-                    ? 'bg-white dark:bg-[#1e1e2d] text-slate-900 dark:text-white shadow-sm border border-slate-200/40 dark:border-white/10'
-                    : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                Create Account
-              </button>
-            </div>
+        <div className="pgc-demo glass-strong" aria-label="Example of an automatic DM">
+          <div className="pgc-demo-head">
+            <span>See how it works</span>
+            <span className="chip">Example</span>
+          </div>
+          <div className="pgc-bubble pgc-bubble-in pgc-demo-step pgc-demo-step-1">
+            LINK please 🙏
+            <span className="pgc-bubble-meta">Comment on your reel</span>
+          </div>
+          <div className="pgc-demo-note pgc-demo-step pgc-demo-step-2">
+            <Zap size={16} aria-hidden="true" />
+            <span>PinGuru spots the keyword “LINK”</span>
+          </div>
+          <div className="pgc-bubble pgc-bubble-out pgc-demo-step pgc-demo-step-3">
+            Hi! Here is the link you asked for 👇
+            <span className="pgc-bubble-meta">Sent automatically as a DM</span>
+          </div>
+          <div className="pgc-demo-note pgc-demo-step pgc-demo-step-4">
+            <MessageCircle size={16} aria-hidden="true" />
+            <span>Works with Hinglish and Telugu, Tamil, Kannada &amp; Malayalam keywords too</span>
+          </div>
+        </div>
 
-            {errorMsg && (
-              <div className="p-3.5 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-2xl text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
-                <div>
-                  <div className="font-semibold">{errorMsg}</div>
+        <div className="pgc-feature-row">
+          <span className="chip">Comment → DM</span>
+          <span className="chip">Ask to follow first</span>
+          <span className="chip">WhatsApp handoff</span>
+        </div>
+      </section>
+
+      {/* Compact header on mobile — form comes first */}
+      <div className="pgc-auth-mobilehead glass">
+        <Link to="/" className="pgc-brand">
+          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <span>PinGuru</span>
+        </Link>
+        <p className="pgc-showcase-copy" style={{ fontSize: '0.9375rem' }}>
+          Comments in. <span className="gradient-text">DMs out.</span> Automatically.
+        </p>
+      </div>
+
+      {/* Form side */}
+      <section className="pgc-auth-formwrap">
+        <div className="pgc-auth-card glass">
+          <h1 className="pgc-auth-heading">
+            {mode === 'login' ? 'Welcome back' : 'Create your account'}
+          </h1>
+          <p className="pgc-auth-sub">
+            {mode === 'login'
+              ? 'Sign in to see your flows, DMs and results.'
+              : 'Set up automatic Instagram DMs in a few minutes. No card needed to start.'}
+          </p>
+
+          <div className="pgc-switch" role="group" aria-label="Sign in or create account">
+            <button
+              type="button"
+              aria-pressed={mode === 'login'}
+              onClick={() => {
+                setMode('login');
+                setErrorMsg(null);
+              }}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'register'}
+              onClick={() => {
+                setMode('register');
+                setErrorMsg(null);
+              }}
+            >
+              Create account
+            </button>
+          </div>
+
+          {errorMsg && (
+            <div className="pgc-alert pgc-alert-error" role="alert">
+              <AlertCircle size={17} aria-hidden="true" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {mode === 'login' ? (
+            <form onSubmit={handleLoginSubmit} className="pgc-form">
+              <div>
+                <label htmlFor="login-email" className="label-text">Email address</label>
+                <div className="pgc-field">
+                  <span className="pgc-field-icon" aria-hidden="true"><Mail size={17} /></span>
+                  <input
+                    type="email"
+                    required
+                    id="login-email" autoComplete="email" value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="input-glass pgc-has-icon"
+                  />
                 </div>
               </div>
-            )}
 
-            {/* Login Form */}
-            {mode === 'login' ? (
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      required
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      placeholder="you@domain.com"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
-                    />
-                  </div>
+              <div>
+                <div className="pgc-label-row">
+                  <label htmlFor="login-password" className="label-text">Password</label>
+                  <Link to="/forgot-password" className="pgc-link" style={{ fontSize: '0.875rem' }}>
+                    Forgot password?
+                  </Link>
                 </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                      Password
-                    </label>
-                    <Link
-                      to="/forgot-password"
-                      className="text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 font-semibold min-h-[30px] flex items-center"
-                    >
-                      Forgot?
-                    </Link>
-                  </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+                <div className="pgc-field">
+                  <span className="pgc-field-icon" aria-hidden="true"><Lock size={17} /></span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    id="login-password" autoComplete="current-password" value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="input-glass pgc-has-icon pgc-has-toggle"
+                  />
+                  {passwordToggle}
                 </div>
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full min-h-[48px] bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-600 hover:opacity-95 text-white font-bold text-xs rounded-2xl shadow-[0_8px_20px_-4px_rgba(124,58,237,0.35)] hover:shadow-[0_12px_24px_-4px_rgba(124,58,237,0.45)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {isLoading ? (
-                    <span>Signing In...</span>
-                  ) : (
-                    <>
-                      <span>Sign In to Dashboard</span>
-                      <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-                    </>
-                  )}
-                </button>
-              </form>
-            ) : (
-              /* Register Form */
-              <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                      First Name
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        required
-                        value={regFirstName}
-                        onChange={(e) => setRegFirstName(e.target.value)}
-                        placeholder="First Name"
-                        className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-9 pr-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                      Last Name
-                    </label>
+              <button type="submit" disabled={isLoading} className="neon-btn pgc-submit">
+                {isLoading ? (
+                  <>
+                    <span className="pgc-spinner" aria-hidden="true" />
+                    <span>Signing in…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign in to dashboard</span>
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleRegisterSubmit} className="pgc-form">
+              <div className="pgc-form-row">
+                <div>
+                  <label htmlFor="reg-first-name" className="label-text">First name</label>
+                  <div className="pgc-field">
+                    <span className="pgc-field-icon" aria-hidden="true"><User size={17} /></span>
                     <input
                       type="text"
-                      value={regLastName}
+                      required
+                      id="reg-first-name" autoComplete="given-name" value={regFirstName}
+                      onChange={(e) => setRegFirstName(e.target.value)}
+                      placeholder="e.g. Priya"
+                      className="input-glass pgc-has-icon"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="reg-last-name" className="label-text">Last name (optional)</label>
+                  <div className="pgc-field">
+                    <input
+                      type="text"
+                      id="reg-last-name" autoComplete="family-name" value={regLastName}
                       onChange={(e) => setRegLastName(e.target.value)}
-                      placeholder="Last Name"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
+                      placeholder="e.g. Sharma"
+                      className="input-glass"
                     />
                   </div>
                 </div>
+              </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Work Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      required
-                      value={regEmail}
-                      onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="you@domain.com"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
-                    />
-                  </div>
+              <div>
+                <label htmlFor="reg-email" className="label-text">Email address</label>
+                <div className="pgc-field">
+                  <span className="pgc-field-icon" aria-hidden="true"><Mail size={17} /></span>
+                  <input
+                    type="email"
+                    required
+                    id="reg-email" autoComplete="email" value={regEmail}
+                    onChange={(e) => setRegEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    aria-describedby="reg-email-help"
+                    className="input-glass pgc-has-icon"
+                  />
                 </div>
+                <p id="reg-email-help" className="help-text">
+                  We will email you a 6-digit code to verify this address. Your password is saved only after you verify.
+                </p>
+              </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Create Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Min 8 characters"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+              <div>
+                <label htmlFor="reg-password" className="label-text">Create a password</label>
+                <div className="pgc-field">
+                  <span className="pgc-field-icon" aria-hidden="true"><Lock size={17} /></span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    id="reg-password" autoComplete="new-password" value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    aria-describedby="reg-password-help"
+                    className="input-glass pgc-has-icon pgc-has-toggle"
+                  />
+                  {passwordToggle}
                 </div>
-
-                {/* Password Strength Indicator */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-zinc-400">
-                    <span>Password Security</span>
-                    <span className="font-sans text-violet-600 dark:text-violet-400 font-bold">
-                      {strength <= 1 ? 'Weak' : strength <= 3 ? 'Good' : 'Strong'}
-                    </span>
+                <div className="pgc-strength" style={{ marginTop: 10 }}>
+                  <div className="pgc-strength-head">
+                    <span id="reg-password-help">Password strength</span>
+                    <strong>{strength <= 1 ? 'Weak' : strength <= 3 ? 'Good' : 'Strong'}</strong>
                   </div>
-                  <div className="grid grid-cols-4 gap-1">
+                  <div className="pgc-strength-bars" aria-hidden="true">
                     {[1, 2, 3, 4].map((step) => (
-                      <div
-                        key={step}
-                        className={`h-1.5 rounded-full transition-colors ${
-                          strength >= step
-                            ? 'bg-gradient-to-r from-violet-500 to-pink-500'
-                            : 'bg-slate-200 dark:bg-white/10'
-                        }`}
-                      />
+                      <span key={step} className={strength >= step ? 'on' : ''} />
                     ))}
                   </div>
+                  <p className="help-text" style={{ margin: 0 }}>
+                    Tip: mix capital letters, numbers and a symbol like @ or #.
+                  </p>
                 </div>
+              </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Business / Industry (Optional)
-                  </label>
-                  <div className="relative">
-                    <Briefcase className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={regCategory}
-                      onChange={(e) => setRegCategory(e.target.value)}
-                      placeholder="e.g. Creator / E-commerce / Fitness"
-                      className="w-full bg-slate-50/70 dark:bg-[#09090B] border border-slate-200 dark:border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-[#09090B] focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-100 dark:focus:ring-violet-900/30 min-h-[44px] transition-all"
-                    />
-                  </div>
+              <div>
+                <label htmlFor="reg-category" className="label-text">
+                  What do you do? (optional)
+                </label>
+                <div className="pgc-field">
+                  <span className="pgc-field-icon" aria-hidden="true"><Briefcase size={17} /></span>
+                  <input
+                    type="text"
+                    id="reg-category" autoComplete="organization" value={regCategory}
+                    onChange={(e) => setRegCategory(e.target.value)}
+                    placeholder="e.g. Creator, boutique, fitness coach"
+                    className="input-glass pgc-has-icon"
+                  />
                 </div>
+              </div>
 
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                  By creating an account, you agree to the{' '}
-                  <Link to="/terms" className="text-violet-600 dark:text-violet-400 hover:underline font-medium">Terms of Service</Link>{' '}
-                  and{' '}
-                  <Link to="/privacy" className="text-violet-600 dark:text-violet-400 hover:underline font-medium">Privacy Policy</Link>.
-                </div>
+              <p className="pgc-terms">
+                By creating an account, you agree to the{' '}
+                <Link to="/terms">Terms of Service</Link>{' '}
+                and{' '}
+                <Link to="/privacy">Privacy Policy</Link>.
+              </p>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full min-h-[48px] bg-gradient-to-r from-violet-600 via-indigo-600 to-pink-600 hover:opacity-95 text-white font-bold text-xs rounded-2xl shadow-[0_8px_20px_-4px_rgba(124,58,237,0.35)] hover:shadow-[0_12px_24px_-4px_rgba(124,58,237,0.45)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {isLoading ? <span>Creating Account...</span> : <span>Create Account</span>}
-                </button>
-              </form>
-            )}
-          </div>
-        </Card3D>
+              <button type="submit" disabled={isLoading} className="neon-btn pgc-submit">
+                {isLoading ? (
+                  <>
+                    <span className="pgc-spinner" aria-hidden="true" />
+                    <span>Creating your account…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Create account</span>
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
 
-        {/* Security & Meta Compliance Marker */}
-        <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <span>Meta Graph API v20.0 Compliant & Encrypted</span>
+          <p className="pgc-trust">
+            <ShieldCheck size={17} aria-hidden="true" />
+            <span>Uses Instagram's official API. We never ask for your Instagram password.</span>
+          </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

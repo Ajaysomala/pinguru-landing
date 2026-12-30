@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { getProfile } from './lib/api';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { getProfile, UNAUTHORIZED_EVENT } from './lib/api';
+import { session } from './lib/storage';
 import { AppShell } from './components/layout/AppShell';
 import { CookieBanner } from './components/ui/CookieBanner';
 import { ToastProvider } from './context/ToastContext';
@@ -18,15 +19,16 @@ const RouteSEO: React.FC = () => {
   return <SEO {...entry} path={ROUTE_SEO[path] ? path : '/'} />;
 };
 
-class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; message: string }> {
+// Root boundary: last-resort only. Per-route boundaries inside AppShell keep
+// the shell/nav alive when a page widget crashes. Never show raw error text.
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error: unknown) {
-    const message = error instanceof Error ? error.message : 'Unexpected client error';
-    return { hasError: true, message };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
 
   componentDidCatch(error: unknown) {
@@ -37,18 +39,63 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl text-center text-slate-100">
-          <h1 className="text-lg font-semibold text-white">Something went wrong</h1>
-          <p className="text-sm text-slate-400 mt-2">{this.state.message || 'The app failed to render. Please reload once.'}</p>
+      <div className="min-h-dvh flex items-center justify-center bg-slate-100 dark:bg-slate-950 px-4">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-center">
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Something went wrong</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">The app failed to load. Please reload once — if it keeps happening, contact support.</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-4 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-semibold hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-purple-600/20"
+            className="mt-4 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-semibold hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-purple-600/20"
           >
             Reload app
           </button>
         </div>
+      </div>
+    );
+  }
+}
+
+// Per-route boundary: resets when the route changes so navigating away
+// recovers without a full reload; shell and nav stay mounted.
+class RouteErrorBoundary extends React.Component<
+  { children: React.ReactNode; resetKey: string },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; resetKey: string }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('RouteErrorBoundary caught error:', error);
+  }
+
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="p-8 bg-white dark:bg-[#121218]/90 border border-rose-500/30 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-12 shadow-xl">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">This page hit a problem</h2>
+        <p className="text-sm text-slate-600 dark:text-zinc-300">
+          The rest of PinGuru still works — use the navigation, or try loading this page again.
+        </p>
+        <button
+          type="button"
+          onClick={() => this.setState({ hasError: false })}
+          className="min-h-[44px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold rounded-xl shadow-md transition-all cursor-pointer"
+        >
+          Try again
+        </button>
       </div>
     );
   }
@@ -59,12 +106,16 @@ function lazyWithRetry<T extends React.ComponentType<Record<string, unknown>>>(
 ) {
   return React.lazy(async () => {
     try {
-      return await importer();
+      const mod = await importer();
+      // Clear the retry flag on success so a later deploy in the same tab
+      // can retry again (audit A11).
+      session.remove('pg_lazy_retry_done');
+      return mod;
     } catch (error) {
       const key = 'pg_lazy_retry_done';
-      const retried = sessionStorage.getItem(key) === '1';
+      const retried = session.get(key) === '1';
       if (!retried) {
-        sessionStorage.setItem(key, '1');
+        session.set(key, '1');
         window.location.reload();
       }
       throw error;
@@ -75,46 +126,116 @@ function lazyWithRetry<T extends React.ComponentType<Record<string, unknown>>>(
 // ── Auth context ──────────────────────────────────────────────────────────────
 // One single /auth/me call at app boot. Every component reads from here —
 // no component fetches /auth/me independently.
+//
+// Status model (audit A2/A3):
+//   checking        — first probe in flight
+//   ok              — signed in (user set)
+//   unauthenticated — server said 401; only this redirects to /login
+//   error           — 500/offline/timeout; show retry, never bounce to /login
+// refresh() revalidates in the background: it never flips a signed-in user
+// back to 'checking' (which unmounted the page) and never ejects them on a
+// transient failure. It resolves to the resulting status.
+
+export type AuthStatus = 'checking' | 'ok' | 'unauthenticated' | 'error';
 
 interface AuthContextValue {
   user: User | null;
-  status: 'checking' | 'ok' | 'fail';
-  refresh: () => Promise<void>;
+  status: AuthStatus;
+  authError: string | null;
+  refresh: () => Promise<AuthStatus>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   status: 'checking',
-  refresh: async () => {},
+  authError: null,
+  refresh: async () => 'checking',
 });
 
 export const useAuth = () => useContext(AuthContext); // eslint-disable-line react-refresh/only-export-components
 
 const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [status, setStatus] = useState<'checking' | 'ok' | 'fail'>('checking');
+  const [status, setStatus] = useState<AuthStatus>('checking');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const userRef = useRef<User | null>(null);
+  const inFlight = useRef<Promise<AuthStatus> | null>(null);
+  const lastProbeAt = useRef(0);
 
-  const load = async () => {
-    setStatus('checking');
-    try {
-      const profile = await getProfile();
-      if (profile) {
-        setUser(profile);
-        setStatus('ok');
-      } else {
+  const load = useCallback((): Promise<AuthStatus> => {
+    if (inFlight.current) return inFlight.current;
+    const run = (async (): Promise<AuthStatus> => {
+      // Only the very first probe shows the checking state.
+      if (!userRef.current) setStatus((prev) => (prev === 'ok' ? prev : 'checking'));
+      try {
+        const profile = await getProfile();
+        lastProbeAt.current = Date.now();
+        if (profile) {
+          userRef.current = profile;
+          setUser(profile);
+          setAuthError(null);
+          setStatus('ok');
+          return 'ok';
+        }
+        userRef.current = null;
         setUser(null);
-        setStatus('fail');
+        setAuthError(null);
+        setStatus('unauthenticated');
+        return 'unauthenticated';
+      } catch (err) {
+        lastProbeAt.current = Date.now();
+        const message = err instanceof Error ? err.message : 'Could not reach PinGuru servers.';
+        if (userRef.current) {
+          // Already signed in: keep the session and surface a soft error
+          // instead of ejecting the user to /login.
+          setAuthError(message);
+          setStatus('ok');
+          return 'ok';
+        }
+        setAuthError(message);
+        setStatus('error');
+        return 'error';
+      } finally {
+        inFlight.current = null;
       }
-    } catch {
-      setUser(null);
-      setStatus('fail');
-    }
-  };
+    })();
+    inFlight.current = run;
+    return run;
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  // Central 401 handling: any protected API call returning 401 flips auth
+  // state once; RequireAuth then redirects preserving the return path.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      userRef.current = null;
+      setUser(null);
+      setAuthError(null);
+      setStatus('unauthenticated');
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, []);
+
+  // Revalidate on tab focus (throttled) so an expired session is caught
+  // without waiting for the next API call to fail.
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastProbeAt.current < 60000) return;
+      void load();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [load]);
 
   return (
-    <AuthContext.Provider value={{ user, status, refresh: load }}>
+    <AuthContext.Provider value={{ user, status, authError, refresh: load }}>
       {children}
     </AuthContext.Provider>
   );
@@ -123,26 +244,98 @@ const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 // ── Route guards ──────────────────────────────────────────────────────────────
 
 const Spinner = () => (
-  <div className="min-h-screen flex items-center justify-center bg-slate-950">
+  <div className="min-h-dvh flex items-center justify-center bg-slate-100 dark:bg-slate-950" role="status" aria-label="Loading PinGuru">
     <div className="flex flex-col items-center gap-3">
       <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
-      <p className="text-sm text-slate-400">Loading PinGuru...</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">Loading PinGuru...</p>
     </div>
   </div>
 );
 
-const RequireAuth: React.FC<{ children: React.ReactNode; shell?: boolean }> = ({ children, shell = true }) => {
-  const { user, status } = useAuth();
-  if (status === 'checking') return <Spinner />;
-  if (status === 'fail') return <Navigate to="/login" replace />;
-  if (!shell) return <>{children}</>;
-  return <AppShell user={user}>{children}</AppShell>;
+const AuthErrorScreen: React.FC = () => {
+  const { authError, refresh } = useAuth();
+  const [retrying, setRetrying] = useState(false);
+  return (
+    <div className="min-h-dvh flex items-center justify-center bg-slate-100 dark:bg-slate-950 px-4">
+      <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-center space-y-3">
+        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Can&apos;t reach PinGuru right now</h1>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {authError || 'Our servers did not respond. You have not been signed out — please try again in a moment.'}
+        </p>
+        <button
+          type="button"
+          disabled={retrying}
+          onClick={async () => { setRetrying(true); await refresh(); setRetrying(false); }}
+          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+        >
+          {retrying ? 'Retrying...' : 'Try again'}
+        </button>
+      </div>
+    </div>
+  );
 };
 
-const PublicOnly: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { status } = useAuth();
+interface RequireAuthProps {
+  children: React.ReactNode;
+  shell?: boolean;
+  /** Onboarding route itself: don't redirect to /onboarding. */
+  allowIncompleteOnboarding?: boolean;
+}
+
+const RequireAuth: React.FC<RequireAuthProps> = ({ children, shell = true, allowIncompleteOnboarding = false }) => {
+  const { user, status, authError } = useAuth();
+  const location = useLocation();
   if (status === 'checking') return <Spinner />;
-  if (status === 'ok') return <Navigate to="/dashboard" replace />;
+  if (status === 'error') return <AuthErrorScreen />;
+  if (status === 'unauthenticated') {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  }
+  // Enforce verification + onboarding (audit A4). Only explicit `false`
+  // blocks, so older accounts without these fields are not locked out.
+  if (user && user.email_verified === false) {
+    return <Navigate to={`/verify?email=${encodeURIComponent(user.email || '')}`} replace />;
+  }
+  if (user && user.onboarding_complete === false && !allowIncompleteOnboarding) {
+    return <Navigate to="/onboarding" replace />;
+  }
+  if (!shell) return <>{children}</>;
+  return (
+    <AppShell user={user} authError={authError}>
+      <RouteErrorBoundary resetKey={location.pathname}>{children}</RouteErrorBoundary>
+    </AppShell>
+  );
+};
+
+const PublicOnly: React.FC<{ children: React.ReactNode; renderWhileChecking?: boolean }> = ({ children, renderWhileChecking = false }) => {
+  const { user, status } = useAuth();
+  const location = useLocation();
+  if (status === 'checking' && !renderWhileChecking) return <Spinner />;
+  if (status === 'ok') {
+    // Signed-in users who still owe verification/onboarding go there first.
+    if (user && user.email_verified === false) {
+      return <Navigate to={`/verify?email=${encodeURIComponent(user.email || '')}`} replace />;
+    }
+    if (user && user.onboarding_complete === false) {
+      return <Navigate to="/onboarding" replace />;
+    }
+    const from = (location.state as { from?: string } | null)?.from;
+    const target = from && from.startsWith('/') && !from.startsWith('//') ? from : '/dashboard';
+    return <Navigate to={target} replace />;
+  }
+  // 'error' also renders the public page: an API outage must not blank the
+  // landing page or lock people out of the login form.
+  return <>{children}</>;
+};
+
+// /verify must stay reachable for a just-verified, signed-in user on their
+// way to onboarding — PublicOnly used to bounce them to /dashboard first
+// (audit A4). Only fully set-up users are redirected away.
+const VerifyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, status } = useAuth();
+  if (status === 'checking') return <Spinner />;
+  if (status === 'ok' && user && user.email_verified !== false) {
+    return <Navigate to={user.onboarding_complete === false ? '/onboarding' : '/dashboard'} replace />;
+  }
   return <>{children}</>;
 };
 
@@ -173,22 +366,46 @@ const DataDeletionPage = lazyWithRetry(() => import('./pages/DataDeletionPage'))
 const ContactPage    = lazyWithRetry(() => import('./pages/ContactPage'));
 const SupportPage    = lazyWithRetry(() => import('./pages/SupportPage'));
 
-const Page: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <React.Suspense fallback={
-    <div className="min-h-[60vh] flex items-center justify-center">
-      <div className="w-6 h-6 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
-    </div>
-  }>
-    {children}
-  </React.Suspense>
+const Page: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const location = useLocation();
+  return (
+    <RouteErrorBoundary resetKey={location.pathname}>
+      <React.Suspense fallback={
+        <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-label="Loading page">
+          <div className="page-loader" aria-hidden="true" />
+        </div>
+      }>
+        <div key={location.pathname} className="page-enter">{children}</div>
+      </React.Suspense>
+    </RouteErrorBoundary>
+  );
+};
+
+// Friendly 404 — clear next steps instead of a silent redirect home.
+const NotFoundPage: React.FC = () => (
+  <main className="page-shell flex min-h-[80vh] items-center justify-center py-16">
+    <section className="glass glass-strong w-full max-w-xl rounded-3xl p-8 text-center sm:p-12" aria-labelledby="not-found-title">
+      <p className="gradient-text text-6xl font-extrabold tracking-tight sm:text-7xl" aria-hidden="true">404</p>
+      <h1 id="not-found-title" className="page-title mt-4">This page took a wrong turn</h1>
+      <p className="page-subtitle mt-3">
+        The link may be old, or the page may have moved. Your automations are safe —
+        pick a place below to keep going.
+      </p>
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Link to="/" className="neon-btn">Go to homepage</Link>
+        <Link to="/dashboard" className="ghost-btn">Open dashboard</Link>
+        <Link to="/support" className="ghost-btn">Get help</Link>
+      </div>
+    </section>
+  </main>
 );
 
 const SupportRoute: React.FC = () => {
-  const { user, status } = useAuth();
+  const { user, status, authError } = useAuth();
   if (status === 'checking') return <Spinner />;
   if (status === 'ok') {
     return (
-      <AppShell user={user}>
+      <AppShell user={user} authError={authError}>
         <Page><SupportPage /></Page>
       </AppShell>
     );
@@ -200,19 +417,20 @@ const SupportRoute: React.FC = () => {
 
 const App: React.FC = () => (
   <BrowserRouter>
-    <AppErrorBoundary>
-      <ThemeProvider>
+    <ThemeProvider>
+      <AppErrorBoundary>
         <AuthProvider>
           <ToastProvider>
             <RouteSEO />
+            <div className="aurora-bg" aria-hidden="true" />
             <CookieBanner />
             <Routes>
-              {/* Public */}
-              <Route path="/"         element={<PublicOnly><Page><LandingPage /></Page></PublicOnly>} />
+              {/* Public — landing renders immediately, never gated on the auth API */}
+              <Route path="/"         element={<PublicOnly renderWhileChecking><Page><LandingPage /></Page></PublicOnly>} />
               <Route path="/login"    element={<PublicOnly><Page><LoginPage /></Page></PublicOnly>} />
               <Route path="/register" element={<PublicOnly><Page><RegisterPage /></Page></PublicOnly>} />
               <Route path="/auth"     element={<PublicOnly><Page><AuthPage /></Page></PublicOnly>} />
-              <Route path="/verify"   element={<PublicOnly><Page><VerifyPage /></Page></PublicOnly>} />
+              <Route path="/verify"   element={<VerifyRoute><Page><VerifyPage /></Page></VerifyRoute>} />
               <Route path="/forgot-password" element={<Page><ForgotPasswordPage /></Page>} />
               <Route path="/privacy"  element={<Page><PrivacyPage /></Page>} />
               <Route path="/terms"    element={<Page><TermsPage /></Page>} />
@@ -226,7 +444,7 @@ const App: React.FC = () => (
 
               {/* Onboarding — authenticated, no app shell */}
               <Route path="/onboarding" element={
-                <RequireAuth shell={false}>
+                <RequireAuth shell={false} allowIncompleteOnboarding>
                   <Page><OnboardingPage /></Page>
                 </RequireAuth>
               } />
@@ -245,12 +463,12 @@ const App: React.FC = () => (
               <Route path="/refund"       element={<RequireAuth><Page><RefundPage /></Page></RequireAuth>} />
 
               {/* Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Page><NotFoundPage /></Page>} />
             </Routes>
           </ToastProvider>
         </AuthProvider>
-      </ThemeProvider>
-    </AppErrorBoundary>
+      </AppErrorBoundary>
+    </ThemeProvider>
   </BrowserRouter>
 );
 

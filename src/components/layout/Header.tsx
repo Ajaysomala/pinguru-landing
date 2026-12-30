@@ -14,6 +14,8 @@ import {
 import { useAuth } from '../../App';
 import { logout } from '../../lib/api';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { useToast } from '../../context/ToastContext';
+import { storage } from '../../lib/storage';
 
 interface HeaderProps {
   onOpenNewRuleModal: () => void;
@@ -23,17 +25,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const { showToast } = useToast();
+  const [signingOut, setSigningOut] = useState(false);
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
-    return user?.avatar_url || localStorage.getItem('pinguru_user_avatar') || null;
+    return user?.avatar_url || storage.get('pinguru_user_avatar') || null;
   });
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleAvatarUpdate = () => {
-      setAvatarUrl(user?.avatar_url || localStorage.getItem('pinguru_user_avatar') || null);
+      setAvatarUrl(user?.avatar_url || storage.get('pinguru_user_avatar') || null);
     };
     window.addEventListener('pinguru_avatar_updated', handleAvatarUpdate);
     window.addEventListener('storage', handleAvatarUpdate);
@@ -62,70 +66,83 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
   }, []);
 
   const getPageTitle = (pathname: string) => {
-    if (pathname.startsWith('/rules') || pathname.startsWith('/automations')) return 'Automations Studio';
-    if (pathname.startsWith('/connect')) return 'Instagram Connect';
-    if (pathname.startsWith('/analytics')) return 'Analytics & Insights';
-    if (pathname.startsWith('/settings')) return 'Settings & Security';
+    if (pathname.startsWith('/rules') || pathname.startsWith('/automations')) return 'Automations';
+    if (pathname.startsWith('/connect')) return 'Connect Instagram';
+    if (pathname.startsWith('/analytics')) return 'Analytics';
+    if (pathname.startsWith('/settings')) return 'Settings';
     if (pathname.startsWith('/billing')) return 'Plan & Billing';
-    if (pathname.startsWith('/contacts')) return 'Contacts & Leads';
+    if (pathname.startsWith('/contacts')) return 'Contacts';
     return 'Dashboard';
   };
 
   const displayName = user?.display_name || user?.first_name || (user?.email ? user.email.split('@')[0] : 'Creator');
   const initials = (displayName.slice(0, 2) || 'PG').toUpperCase();
-  const planLabel = user?.plan ? `${user.plan.toUpperCase()} Tier` : 'Pro Tier';
+  const planLabel = user?.plan ? `${user.plan.charAt(0).toUpperCase()}${user.plan.slice(1)} Tier` : 'Free Tier';
 
   return (
-    <header className="h-16 px-4 sm:px-8 lg:px-12 border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-[#09090B]/80 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-3 shadow-xs">
+    <header className="min-h-16 px-4 sm:px-8 lg:px-12 border-b border-[var(--glass-border)] bg-[var(--glass-bg-strong)] backdrop-blur-[20px] backdrop-saturate-150 sticky top-0 z-30 flex items-center justify-between gap-3 shadow-[0_12px_32px_rgba(2,4,20,0.22)] pt-[env(safe-area-inset-top,0px)]">
       {/* Zone 1: Brand & Page Title */}
       <div className="flex items-center gap-3 min-w-0">
-        <div 
+        <button
+          type="button"
+          aria-label="PinGuru dashboard"
           onClick={() => navigate('/dashboard')}
-          className="md:hidden flex items-center gap-2 cursor-pointer shrink-0"
+          className="lg:hidden flex items-center gap-2 cursor-pointer shrink-0 min-h-[44px]"
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-violet-600 via-pink-500 to-cyan-500 flex items-center justify-center text-white shadow-[0_6px_20px_rgba(124,58,237,0.45)]">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
-          <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white sm:inline-block hidden">
+          <span className="font-extrabold text-sm tracking-tight gradient-text sm:inline-block hidden">
             PinGuru
           </span>
-        </div>
+        </button>
 
-        <div className="hidden md:flex items-center gap-2 text-xs sm:text-sm min-w-0">
-          <span className="text-slate-500 dark:text-zinc-500 font-medium">Workspace</span>
-          <span className="text-slate-400 dark:text-zinc-600">/</span>
-          <span className="font-bold text-slate-900 dark:text-white tracking-tight truncate">
+        <div className="hidden lg:flex items-center gap-2 text-xs sm:text-sm min-w-0">
+          <span className="text-[var(--text-2)] font-medium">Workspace</span>
+          <span className="text-[var(--text-3)]" aria-hidden="true">/</span>
+          <span className="font-bold text-[var(--text-1)] tracking-tight truncate">
             {getPageTitle(location.pathname)}
           </span>
         </div>
       </div>
 
       {/* Zone 2: Search & Live Status */}
-      <div className="flex-1 max-w-md mx-2 hidden sm:block">
+      <form
+        className="flex-1 max-w-md mx-2 hidden sm:block"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = searchQuery.trim();
+          navigate(q ? `/rules?search=${encodeURIComponent(q)}` : '/rules');
+        }}
+      >
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-3)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          <label htmlFor="header-rule-search" className="sr-only">Search automation rules</label>
           <input
-            type="text"
+            id="header-rule-search"
+            type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search keywords, rules, campaigns..."
-            className="w-full bg-slate-50 dark:bg-[#121218]/90 border border-slate-200 dark:border-white/10 focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/20 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 rounded-xl pl-10 pr-4 py-2 text-xs min-h-[38px] transition-all outline-none"
+            placeholder="Search automations by name or keyword…"
+            className="input-glass !min-h-[44px] !rounded-full !py-2 !pl-10 !pr-4 !text-base"
           />
         </div>
-      </div>
+      </form>
 
       {/* Zone 3: Actions & Profile */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
         {/* Connection status tag */}
-        <div 
+        <button
+          type="button"
           onClick={() => navigate('/connect')}
-          className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-[#121218]/80 border border-slate-200 dark:border-white/10 text-[11px] text-slate-700 dark:text-zinc-300 font-medium cursor-pointer hover:border-indigo-500/40 shadow-xs transition-colors"
+          className="chip hidden lg:inline-flex !min-h-[40px] !text-xs"
         >
-          <span className={`w-2 h-2 rounded-full ${user?.instagram_connected ? 'bg-cyan-400 shadow-[0_0_8px_#06B6D4] animate-pulse' : 'bg-amber-400'}`} />
-          <span className="font-mono text-slate-900 dark:text-zinc-200 font-semibold">
+          <span className={`w-2 h-2 rounded-full ${user?.instagram_connected ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] animate-pulse' : 'bg-amber-400'}`} />
+          <span className="font-mono text-[var(--text-1)] font-bold">
             {user?.instagram_connected ? `@${user.instagram_username || 'connected'}` : 'Connect IG'}
           </span>
-        </div>
+        </button>
 
         {/* Dark / Light Theme Toggle */}
         <ThemeToggle />
@@ -133,10 +150,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
         {/* Create Rule CTA */}
         <button
           onClick={onOpenNewRuleModal}
-          className="min-h-[40px] px-3.5 sm:px-4 py-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold shadow-[0_4px_16px_rgba(99,102,241,0.35)] hover:shadow-[0_6px_20px_rgba(99,102,241,0.5)] transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] rounded-xl flex items-center gap-2 cursor-pointer"
+          className="neon-btn !min-h-[44px] !px-4 !text-sm"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span className="hidden sm:inline">New Automation</span>
+          <span className="hidden sm:inline">New automation</span>
         </button>
 
         {/* User Profile Photo Avatar Dropdown Button */}
@@ -145,9 +162,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
             onClick={() => setShowUserMenu(!showUserMenu)}
             aria-label="User account menu"
             aria-expanded={showUserMenu}
-            className="flex items-center gap-2.5 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-white/5 transition-all cursor-pointer min-h-[42px] focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+            className="flex items-center gap-2.5 p-1 pr-2 rounded-full border border-transparent hover:border-[var(--glass-border)] hover:bg-[var(--glass-bg)] transition-all cursor-pointer min-h-[44px]"
           >
-            <div className="w-10 h-10 rounded-full border border-indigo-500/30 hover:border-indigo-500 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-slate-100 dark:bg-[#121218] relative group shrink-0">
+            <div className="w-10 h-10 rounded-full border-2 border-violet-400/50 hover:border-pink-400 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-[var(--glass-bg)] relative group shrink-0 shadow-[0_0_16px_rgba(124,58,237,0.35)]">
               {avatarUrl ? (
                 <img 
                   src={avatarUrl} 
@@ -155,31 +172,31 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
                   className="w-full h-full object-cover rounded-full" 
                 />
               ) : (
-                <div className="w-full h-full bg-gradient-to-tr from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-white text-xs font-bold uppercase tracking-tight">
+                <div className="w-full h-full bg-gradient-to-tr from-violet-600 via-pink-500 to-cyan-500 flex items-center justify-center text-white text-xs font-bold uppercase tracking-tight">
                   {initials}
                 </div>
               )}
             </div>
 
             <div className="hidden xl:block text-left text-xs leading-tight">
-              <div className="font-bold text-slate-900 dark:text-white truncate max-w-[120px]">{displayName}</div>
-              <div className="text-[10px] text-cyan-600 dark:text-cyan-400 font-mono font-medium">{planLabel}</div>
+              <div className="font-bold text-[var(--text-1)] truncate max-w-[120px]">{displayName}</div>
+              <div className="text-[11px] text-violet-700 dark:text-cyan-300 font-mono font-bold">{planLabel}</div>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-400 hidden xl:block" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--text-3)] hidden xl:block" aria-hidden="true" />
           </button>
 
           {/* User Dropdown */}
           {showUserMenu && (
-            <div className="absolute right-0 mt-3 w-64 bg-white dark:bg-[#121218]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 space-y-1">
-              <div className="px-3.5 py-3 border-b border-slate-100 dark:border-white/5">
+            <div className="glass-strong absolute right-0 mt-3 w-64 !rounded-3xl p-2 z-50 animate-scale-in space-y-1">
+              <div className="px-3.5 py-3 border-b border-[var(--glass-border)]">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{displayName}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 shadow-[0_0_8px_rgba(6,182,212,0.2)]">
+                  <span className="text-sm font-bold text-[var(--text-1)] truncate">{displayName}</span>
+                  <span className="chip chip-active !min-h-[26px] !px-2.5 !text-[11px]">
                     <Sparkles className="w-2.5 h-2.5" />
                     {planLabel}
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{user?.email}</div>
+                <div className="text-xs text-[var(--text-2)] truncate">{user?.email}</div>
               </div>
 
               <button
@@ -187,10 +204,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
                   setShowUserMenu(false);
                   navigate('/settings/profile');
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer transition-colors"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <User className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
-                <span>Profile Settings</span>
+                <span>Profile</span>
               </button>
 
               <button
@@ -198,10 +215,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
                   setShowUserMenu(false);
                   navigate('/connect');
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer transition-colors"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <Share2 className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
-                <span>API Connections</span>
+                <span>Connect Instagram</span>
               </button>
 
               <button
@@ -209,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
                   setShowUserMenu(false);
                   navigate('/billing');
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer transition-colors"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                 <span>Plan Status ({planLabel})</span>
@@ -220,19 +237,41 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
                   setShowUserMenu(false);
                   navigate('/settings');
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-2.5 cursor-pointer transition-colors"
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
               >
                 <Settings className="w-4 h-4 text-violet-500 dark:text-violet-400" />
-                <span>Settings & Security</span>
+                <span>Settings</span>
               </button>
 
-              <div className="pt-1 border-t border-slate-100 dark:border-white/5">
+              <button
+                onClick={() => { setShowUserMenu(false); navigate('/contacts'); }}
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
+              >
+                <User className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
+                <span>Contacts</span>
+              </button>
+
+              <button
+                onClick={() => { setShowUserMenu(false); navigate('/support'); }}
+                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
+              >
+                <Settings className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                <span>Support</span>
+              </button>
+
+              <div className="pt-1 border-t border-[var(--glass-border)]">
                 <button
-                  onClick={() => logout()}
-                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2.5 cursor-pointer transition-colors"
+                  disabled={signingOut}
+                  onClick={async () => {
+                    if (signingOut) return;
+                    setSigningOut(true);
+                    try { await logout(); }
+                    catch (err) { showToast(err instanceof Error ? err.message : 'Sign out failed. Please try again.', 'error'); setSigningOut(false); }
+                  }}
+                  className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-wait"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
+                  <span>{signingOut ? 'Signing out…' : 'Sign Out'}</span>
                 </button>
               </div>
             </div>

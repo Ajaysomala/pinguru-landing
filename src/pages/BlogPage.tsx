@@ -1,12 +1,37 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Clock, Search, BookOpen, Tag, ChevronRight } from 'lucide-react';
+import {
+  ArrowRight, Clock, Search, BookOpen, Tag, ChevronRight,
+  Instagram, BarChart2, ShieldCheck, Sparkles, TrendingUp, Menu, X,
+} from 'lucide-react';
 import { SEO, SITE_NAME, SITE_URL } from '../components/SEO';
 import { BuiltByCard } from '../components/BuiltByCard';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { SOCIAL_LINKS } from '../lib/links';
 import '../styles/landing.css';
 
 const CATEGORIES = ['All', 'Tutorial', 'Strategy', 'Compliance', 'Case Study', 'Product'];
+
+const TAG_TONE: Record<string, string> = {
+  Tutorial: 'blog-thumb-violet',
+  Strategy: 'blog-thumb-cyan',
+  Compliance: 'blog-thumb-amber',
+  'Case Study': 'blog-thumb-pink',
+  Product: 'blog-thumb-pink',
+};
+
+const PostIcon: React.FC<{ slug: string; size?: number }> = ({ slug, size = 34 }) => {
+  const props = { size, 'aria-hidden': true } as const;
+  switch (slug) {
+    case 'first-automation': return <Instagram {...props} />;
+    case 'dm-funnel-strategy': return <TrendingUp {...props} />;
+    case 'meta-policy-guide': return <ShieldCheck {...props} />;
+    case 'keyword-triggers-deep-dive': return <Sparkles {...props} />;
+    case 'story-mention-automation': return <Sparkles {...props} />;
+    case 'analytics-guide': return <BarChart2 {...props} />;
+    default: return <BookOpen {...props} />;
+  }
+};
 
 const POSTS = [
   {
@@ -38,7 +63,7 @@ const POSTS = [
     emoji: '📊',
     bg: 'linear-gradient(135deg, #CFFAFE, #A5F3FC)',
     title: 'The Instagram DM funnel: how top creators convert followers into customers',
-    excerpt: 'Real case studies from creators earning 6 figures using automated DM sequences — from first touch to sale.',
+    excerpt: 'How a clear comment prompt, an instant DM and one good next step turn followers into buyers.',
     body: [
       'A strong Instagram DM funnel starts before the automation fires. Top creators make a specific promise in a reel, story, or caption, then invite followers to reply with a precise keyword. That public prompt sets context, so the first automated message feels expected instead of random.',
       'The first DM should deliver the promised value immediately. From there, the funnel can ask one lightweight qualifying question, send a relevant link, or route the person to a human follow-up. The key is sequencing: every message should make the next step easier, not add friction.',
@@ -59,7 +84,7 @@ const POSTS = [
     emoji: '🛡️',
     bg: 'linear-gradient(135deg, #FEF3C7, #FDE68A)',
     title: "Meta's Instagram Messaging Policy: what every creator needs to know",
-    excerpt: "A plain-English breakdown of the 24-hour window rule, broadcast restrictions, and how PinGuru keeps you 100% compliant.",
+    excerpt: "A plain-English breakdown of the 24-hour window rule, broadcast restrictions, and how PinGuru keeps your automations within Meta’s rules.",
     body: [
       'Meta messaging rules are designed to keep Instagram DMs conversational and user-initiated. For automation, the most important idea is that messages should respond to a real action from the user, such as a DM, comment, or story mention, instead of behaving like unsolicited broadcasts.',
       'The 24-hour messaging window matters because it defines when follow-up messages are appropriate. If someone interacts with your account, you can reply within the allowed window with relevant information. Outside of that context, avoid promotional sequences that the user did not request.',
@@ -156,39 +181,127 @@ function articleJsonLd(post: Post): Record<string, unknown> {
   };
 }
 
+const BlogNav: React.FC = () => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <nav className="landing-nav" aria-label="Main">
+      <div className="landing-nav-inner glass lp-nav-glass">
+        <Link to="/" className="landing-nav-logo" aria-label="PinGuru home">
+          <span className="landing-nav-logo-mark" aria-hidden="true">PG</span>
+          <span className="landing-nav-logo-text">PinGuru</span>
+        </Link>
+        <div className="landing-nav-links">
+          <Link to="/" className="landing-nav-link">Home</Link>
+          <Link to="/blog" className="landing-nav-link" aria-current="page">Blog</Link>
+          <Link to="/support" className="landing-nav-link">Support</Link>
+        </div>
+        <div className="landing-nav-ctas">
+          <ThemeToggle />
+          <Link to="/login" className="landing-nav-link">Log in</Link>
+          <Link to="/register" className="neon-btn lp-btn-primary lp-btn-sm">
+            Get started free <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        <button
+          type="button"
+          className="landing-hamburger"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          aria-controls="blog-mobile-menu"
+        >
+          {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+        </button>
+      </div>
+      <div id="blog-mobile-menu" className={`landing-mobile-menu glass lp-nav-glass ${menuOpen ? 'open' : ''}`}>
+        <Link to="/" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Home</Link>
+        <Link to="/blog" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Blog</Link>
+        <Link to="/support" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Support</Link>
+        <div className="mobile-nav-divider" />
+        <div className="lp-mobile-theme"><span>Theme</span><ThemeToggle /></div>
+        <Link to="/login" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Log in</Link>
+        <Link to="/register" className="neon-btn lp-btn-primary lp-btn-block" onClick={() => setMenuOpen(false)}>
+          Get started free
+        </Link>
+      </div>
+    </nav>
+  );
+};
+
+const BlogFooter: React.FC = () => (
+  <footer className="blog-footer">
+    <span>© {new Date().getFullYear()} PinGuru</span>
+    <Link to="/">Home</Link>
+    <Link to="/blog">Blog</Link>
+    <Link to="/support">Support</Link>
+    <Link to="/contact">Contact</Link>
+    <Link to="/privacy">Privacy</Link>
+    <Link to="/terms">Terms</Link>
+    <Link to="/cookies">Cookies</Link>
+    <Link to="/refund-policy">Refunds</Link>
+    <Link to="/data-deletion">Data deletion</Link>
+  </footer>
+);
+
+const PostCard: React.FC<{ post: Post }> = ({ post }) => (
+  <Link to={`/blog/${post.slug}`} className="glass glass-hover lp-card blog-card">
+    <span className={`blog-card-thumb ${TAG_TONE[post.tag] ?? 'blog-thumb-violet'}`} aria-hidden="true">
+      <PostIcon slug={post.slug} />
+    </span>
+    <span className="blog-card-body">
+      <span className="chip lp-chip blog-card-tag">{post.tag}</span>
+      <span className="blog-card-title">{post.title}</span>
+      <span className="blog-card-excerpt">{post.excerpt}</span>
+      <span className="blog-card-meta">
+        <Clock size={12} aria-hidden="true" /> {post.readTime} · {post.date}
+      </span>
+    </span>
+  </Link>
+);
+
 const BlogPage: React.FC = () => {
   const { slug } = useParams();
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
 
-  const featuredPost = POSTS.find(p => p.featured);
-  const articlePost = slug ? POSTS.find(p => p.slug === slug) : undefined;
-  const filteredPosts = POSTS.filter(p => {
-    const matchesSearch = p.title.toLowerCase().includes(search.toLowerCase()) ||
-                          p.excerpt.toLowerCase().includes(search.toLowerCase());
+  const featuredPost = POSTS.find((p) => p.featured);
+  const articlePost = slug ? POSTS.find((p) => p.slug === slug) : undefined;
+  const showFeatured = Boolean(featuredPost) && activeCategory === 'All' && !search.trim();
+  const filteredPosts = POSTS.filter((p) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q
+      || p.title.toLowerCase().includes(q)
+      || p.excerpt.toLowerCase().includes(q);
     const matchesCategory = activeCategory === 'All' || p.tag === activeCategory;
-    return matchesSearch && matchesCategory && !p.featured;
+    // The featured post has its own card only in the default view; when
+    // searching/filtering it must still be findable in the grid.
+    return matchesSearch && matchesCategory && !(showFeatured && p.featured);
   });
 
   if (slug) {
     if (!articlePost) {
       return (
-        <div className="landing-page blog-detail-page">
+        <div className="landing-page lp blog-detail-page">
+          <BlogNav />
           <SEO title="Article not found · PinGuru" description="This PinGuru blog article could not be found." path={`/blog/${slug}`} noindex />
-          <section className="blog-detail-hero">
+          <main className="blog-detail-hero">
             <div className="blog-detail-hero-inner">
-              <span className="blog-detail-kicker"><BookOpen size={12} /> Article not found</span>
+              <span className="chip lp-chip blog-detail-kicker"><BookOpen size={13} aria-hidden="true" /> Article not found</span>
               <h1>We could not find that guide.</h1>
               <p>The article may have moved. Return to the blog to browse the latest Instagram automation resources.</p>
-              <Link to="/blog" className="blog-detail-back">Back to blog <ArrowRight size={15} /></Link>
+              <Link to="/blog" className="neon-btn lp-btn-primary">
+                Back to blog <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+              <BlogFooter />
             </div>
-          </section>
+          </main>
         </div>
       );
     }
 
     return (
-      <div className="landing-page blog-detail-page">
+      <div className="landing-page lp blog-detail-page">
+        <BlogNav />
         <SEO
           title={`${articlePost.title} · PinGuru Blog`}
           description={articlePost.excerpt}
@@ -196,124 +309,86 @@ const BlogPage: React.FC = () => {
           type="article"
           jsonLd={articleJsonLd(articlePost)}
         />
-        <section className="blog-detail-hero">
+        <header className="blog-detail-hero">
           <div className="blog-detail-hero-inner">
-            <Link to="/blog" className="blog-detail-back muted"><ChevronRight size={14} /> Blog</Link>
-            <span className="blog-detail-kicker" style={{ background: articlePost.tagBg, color: articlePost.tagColor }}>
-              <Tag size={12} /> {articlePost.tag}
-            </span>
+            <Link to="/blog" className="blog-detail-back">
+              <ChevronRight size={15} aria-hidden="true" /> Back to blog
+            </Link>
+            <div>
+              <span className="chip lp-chip blog-detail-kicker">
+                <Tag size={13} aria-hidden="true" /> {articlePost.tag}
+              </span>
+            </div>
             <h1>{articlePost.title}</h1>
             <p>{articlePost.excerpt}</p>
             <div className="blog-detail-meta">
-              <Clock size={14} /> {articlePost.readTime}
-              <span>·</span>
-              {articlePost.date}
+              <Clock size={14} aria-hidden="true" /> {articlePost.readTime}
+              <span aria-hidden="true">·</span>
+              <time dateTime={articlePost.published}>{articlePost.date}</time>
             </div>
           </div>
-        </section>
+        </header>
 
         <main className="blog-detail-shell">
-          <div className="blog-detail-cover" style={{ background: articlePost.bg }}>
-            <span>{articlePost.emoji}</span>
+          <div className={`blog-detail-cover ${TAG_TONE[articlePost.tag] ?? 'blog-thumb-violet'}`} aria-hidden="true">
+            <PostIcon slug={articlePost.slug} size={64} />
           </div>
-          <article className="blog-detail-article">
+          <article className="glass lp-card blog-detail-article">
             {articlePost.body.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </article>
-          <div className="blog-detail-cta">
+          <div className="glass lp-card blog-detail-cta">
             <div>
               <h2>Ready to turn this into a live workflow?</h2>
-              <p>Start with a free PinGuru account and launch your first compliant Instagram DM automation.</p>
+              <p>Start with a free PinGuru account and launch your first Instagram DM automation within Meta’s rules.</p>
             </div>
-            <Link to="/register" className="btn-primary">Get started free <ArrowRight size={16} /></Link>
+            <Link to="/register" className="neon-btn lp-btn-primary">
+              Get started free <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
           <BuiltByCard />
+          <BlogFooter />
         </main>
       </div>
     );
   }
 
   return (
-    <div className="landing-page">
-      {/* ── Blog Hero ───────────────────────────── */}
-      <div style={{
-        background: 'linear-gradient(145deg, #0D0B1E 0%, #1A1040 50%, #220D3A 100%)',
-        padding: '80px 24px 64px',
-        textAlign: 'center',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          position: 'absolute', inset: 0,
-          background: 'radial-gradient(circle at 50% 60%, rgba(124,58,237,0.3), transparent 60%)',
-          pointerEvents: 'none',
-        }} />
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            padding: '5px 14px', borderRadius: 999,
-            background: 'rgba(124,58,237,0.25)', border: '1px solid rgba(124,58,237,0.4)',
-            color: '#A78BFA', fontSize: '0.8rem', fontWeight: 600, marginBottom: 20,
-          }}>
-            <BookOpen size={12} /> PinGuru Blog
-          </span>
-          <h1 style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: 'clamp(2rem, 5vw, 3.5rem)',
-            fontWeight: 800, color: 'white', letterSpacing: '-0.04em', marginBottom: 16,
-          }}>
-            Tips, guides &amp; strategies
-          </h1>
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '1.0625rem', maxWidth: 500, margin: '0 auto' }}>
-            Learn how to grow your Instagram business with smart DM automation.
+    <div className="landing-page lp">
+      <BlogNav />
+      <header className="blog-hero">
+        <div className="page-shell lp-shell">
+          <p className="lp-eyebrow"><BookOpen size={13} aria-hidden="true" /> PinGuru Blog</p>
+          <h1 className="lp-section-title">Tips, guides &amp; <span className="gradient-text lp-gradient">strategies</span></h1>
+          <p className="lp-section-desc">
+            Learn how to grow your Instagram business with smart DM automation —
+            in plain language, for Indian creators and brands.
           </p>
         </div>
-      </div>
+      </header>
 
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '48px 24px' }}>
-
-        {/* ── Search + Filters ─────────────────── */}
-        <div style={{ display: 'flex', gap: 16, marginBottom: 40, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ position: 'relative', flex: '1 1 280px' }}>
-            <Search size={16} style={{
-              position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
-              color: 'var(--color-muted)', pointerEvents: 'none',
-            }} />
+      <main className="page-shell lp-shell blog-main">
+        <div className="blog-tools">
+          <div className="blog-search-wrap">
+            <Search size={17} className="blog-search-icon" aria-hidden="true" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search articles"
+              className="input-glass lp-input blog-search-input"
               value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search articles..."
-              style={{
-                width: '100%',
-                padding: '11px 14px 11px 42px',
-                background: 'white',
-                border: '1.5px solid var(--color-border)',
-                borderRadius: 12,
-                fontSize: '0.9rem',
-                color: 'var(--color-text)',
-                outline: 'none',
-                transition: 'border-color 150ms',
-              }}
-              onFocus={e => (e.target.style.borderColor = 'var(--color-primary)')}
-              onBlur={e => (e.target.style.borderColor = 'var(--color-border)')}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search articles…"
             />
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {CATEGORIES.map(cat => (
+          <div className="blog-categories" role="group" aria-label="Filter by category">
+            {CATEGORIES.map((cat) => (
               <button
                 key={cat}
+                type="button"
+                aria-pressed={activeCategory === cat}
                 onClick={() => setActiveCategory(cat)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: 999,
-                  border: activeCategory === cat ? 'none' : '1.5px solid var(--color-border)',
-                  background: activeCategory === cat ? 'var(--gradient-brand)' : 'var(--color-card, #121218)',
-                  color: activeCategory === cat ? 'white' : 'var(--color-text-secondary)',
-                  fontWeight: 600, fontSize: '0.8125rem', cursor: 'pointer',
-                  transition: 'all 150ms',
-                }}
+                className={`chip lp-chip ${activeCategory === cat ? 'chip-active lp-chip-active' : ''}`}
               >
                 {cat}
               </button>
@@ -321,135 +396,59 @@ const BlogPage: React.FC = () => {
           </div>
         </div>
 
-        {/* ── Featured Post ─────────────────────── */}
-        {featuredPost && activeCategory === 'All' && !search && (
-          <Link
-            to={`/blog/${featuredPost.slug}`}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 0,
-              background: 'var(--color-card, #121218)',
-              borderRadius: 20,
-              border: '1.5px solid var(--color-border)',
-              overflow: 'hidden',
-              textDecoration: 'none',
-              marginBottom: 40,
-              transition: 'all 250ms',
-              boxShadow: '0 4px 24px rgba(124,58,237,0.08)',
-            }}
-            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(-4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 16px 48px rgba(124,58,237,0.15)'; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(0)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 24px rgba(124,58,237,0.08)'; }}
-          >
-            <div style={{
-              background: featuredPost.bg,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '5rem', minHeight: 280,
-            }}>
-              {featuredPost.emoji}
-            </div>
-            <div style={{ padding: '36px 40px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                <span style={{
-                  padding: '4px 12px', borderRadius: 999,
-                  background: featuredPost.tagBg, color: featuredPost.tagColor,
-                  fontSize: '0.75rem', fontWeight: 700,
-                }}>
-                  {featuredPost.tag}
+        {showFeatured && featuredPost && (
+          <Link to={`/blog/${featuredPost.slug}`} className="glass glass-hover lp-card blog-featured">
+            <span className={`blog-card-thumb blog-featured-thumb ${TAG_TONE[featuredPost.tag] ?? 'blog-thumb-violet'}`} aria-hidden="true">
+              <PostIcon slug={featuredPost.slug} size={72} />
+            </span>
+            <span className="blog-featured-body">
+              <span className="blog-tags">
+                <span className="chip lp-chip blog-card-tag">{featuredPost.tag}</span>
+                <span className="chip lp-chip lp-chip-active blog-card-tag">
+                  <Sparkles size={12} aria-hidden="true" /> Featured
                 </span>
-                <span style={{
-                  padding: '4px 12px', borderRadius: 999,
-                  background: 'linear-gradient(135deg, #EDE9FE, #FCE7F3)',
-                  color: '#7C3AED', fontSize: '0.75rem', fontWeight: 700,
-                }}>
-                  ✨ Featured
-                </span>
-              </div>
-              <h2 style={{
-                fontFamily: 'var(--font-display)', fontSize: '1.4rem',
-                fontWeight: 800, color: 'var(--color-text)',
-                lineHeight: 1.3, marginBottom: 14,
-              }}>
-                {featuredPost.title}
-              </h2>
-              <p style={{ fontSize: '0.9375rem', color: 'var(--color-muted)', lineHeight: 1.7, marginBottom: 20 }}>
-                {featuredPost.excerpt}
-              </p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-muted)', fontSize: '0.8rem' }}>
-                <Clock size={12} /> {featuredPost.readTime} &nbsp;·&nbsp; {featuredPost.date}
-              </div>
-            </div>
+              </span>
+              <h2>{featuredPost.title}</h2>
+              <p>{featuredPost.excerpt}</p>
+              <span className="blog-card-meta">
+                <Clock size={13} aria-hidden="true" /> {featuredPost.readTime} · {featuredPost.date}
+              </span>
+            </span>
           </Link>
         )}
 
-        {/* ── Posts grid ───────────────────────── */}
         {filteredPosts.length > 0 ? (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-            gap: 24,
-          }}>
-            {filteredPosts.map(post => (
-              <Link
-                key={post.slug}
-                to={`/blog/${post.slug}`}
-                className="blog-card"
-              >
-                <div className="blog-card-thumb" style={{ background: post.bg }}>
-                  {post.emoji}
-                </div>
-                <div className="blog-card-body">
-                  <span
-                    className="blog-card-tag"
-                    style={{ background: post.tagBg, color: post.tagColor }}
-                  >
-                    {post.tag}
-                  </span>
-                  <h3 className="blog-card-title">{post.title}</h3>
-                  <p className="blog-card-excerpt">{post.excerpt}</p>
-                  <div className="blog-card-meta">
-                    <Clock size={11} /> {post.readTime}
-                    <span style={{ margin: '0 4px' }}>·</span>
-                    {post.date}
-                  </div>
-                </div>
-              </Link>
-            ))}
+          <div className="blog-posts-grid">
+            {filteredPosts.map((post) => <PostCard key={post.slug} post={post} />)}
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--color-muted)' }}>
-            <BookOpen size={32} style={{ margin: '0 auto 16px', color: 'var(--color-border)' }} />
-            <p style={{ fontSize: '0.9375rem' }}>No articles found. Try a different search.</p>
+          <div className="glass lp-card empty-state blog-empty">
+            <BookOpen size={36} aria-hidden="true" />
+            <h2>No articles found</h2>
+            <p>Nothing matches “{search}”{activeCategory !== 'All' ? ` in ${activeCategory}` : ''}. Try a different search or category.</p>
+            <button
+              type="button"
+              className="ghost-btn lp-btn-ghost"
+              onClick={() => { setSearch(''); setActiveCategory('All'); }}
+            >
+              Clear search &amp; filters
+            </button>
           </div>
         )}
 
-        {/* ── CTA strip ─────────────────────────── */}
-        <div style={{
-          marginTop: 64,
-          background: 'var(--gradient-hero)',
-          borderRadius: 20,
-          padding: '40px 40px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 24,
-          flexWrap: 'wrap',
-        }}>
+        <div className="glass lp-card blog-cta-strip">
           <div>
-            <h3 style={{ color: 'white', fontFamily: 'var(--font-display)', fontSize: '1.25rem', marginBottom: 8 }}>
-              Ready to automate your DMs?
-            </h3>
-            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.9375rem' }}>
-              Join PinGuru free — no credit card required.
-            </p>
+            <h2>Ready to automate your DMs?</h2>
+            <p>Join PinGuru free — no credit card required.</p>
           </div>
-          <Link to="/register" className="btn-primary" style={{ flexShrink: 0 }}>
-            Get started free <ArrowRight size={16} />
+          <Link to="/register" className="neon-btn lp-btn-primary">
+            Get started free <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
 
         <BuiltByCard />
-      </div>
+        <BlogFooter />
+      </main>
     </div>
   );
 };

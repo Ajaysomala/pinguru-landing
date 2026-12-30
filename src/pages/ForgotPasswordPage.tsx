@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle, ArrowLeft, KeyRound, Mail } from 'lucide-react';
+import { AlertCircle, CheckCircle, ArrowLeft, KeyRound, Mail, Eye, EyeOff, Check } from 'lucide-react';
 import { requestPasswordReset, resetPassword } from '../lib/api';
 import '../styles/auth.css';
 
@@ -15,6 +15,7 @@ const ForgotPasswordPage: React.FC = () => {
   const [resetToken] = useState(() => searchParams.get('token') || '');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -35,6 +36,7 @@ const ForgotPasswordPage: React.FC = () => {
 
   const handleRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return; // double-submit guard, same as other auth forms
     setLoading(true);
     setError('');
     setMessage('');
@@ -44,8 +46,8 @@ const ForgotPasswordPage: React.FC = () => {
       setRequested(true);
       setMessage(response.message);
       // Token arrives only via the email link — never extract from response body
-    } catch (err: any) {
-      setError(err.message || 'Failed to request password reset');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to request password reset');
     } finally {
       setLoading(false);
     }
@@ -53,6 +55,7 @@ const ForgotPasswordPage: React.FC = () => {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return; // double-submit guard, same as other auth forms
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -66,55 +69,88 @@ const ForgotPasswordPage: React.FC = () => {
       const response = await resetPassword(email.trim(), resetToken.trim(), newPassword);
       setMessage(response.message);
       setTimeout(() => navigate('/login', { replace: true }), 1800);
-    } catch (err: any) {
-      setError(err.message || 'Failed to reset password');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : '') || 'Failed to reset password');
     } finally {
       setLoading(false);
     }
   };
 
+  // Step indicator: 1 email → 2 check inbox → 3 new password
+  const currentStep = isResetMode ? 3 : requested ? 2 : 1;
+  const stepLabels = ['Your email', 'Check inbox', 'New password'];
+
+  const passwordToggle = (
+    <button
+      type="button"
+      onClick={() => setShowPassword(!showPassword)}
+      aria-label={showPassword ? 'Hide password' : 'Show password'}
+      aria-pressed={showPassword}
+      className="pgc-icon-btn"
+    >
+      {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+    </button>
+  );
+
   return (
-    <div className="auth-screen auth-screen-centered">
-      <div className="auth-showcase-orb auth-showcase-orb-a" />
-      <div className="auth-showcase-orb auth-showcase-orb-b" />
-      <div className="auth-panel auth-reset-panel">
-        <Link to="/" className="auth-panel-brand auth-card-brand">
-          <div className="auth-panel-brand-mark">PG</div>
+    <div className="pgc-auth-centered pgc-page">
+      <div className="pgc-auth-card glass">
+        <Link to="/" className="pgc-brand" style={{ marginBottom: 20 }}>
+          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
           <span>PinGuru</span>
         </Link>
 
-        <div className="auth-icon-tile">
-          <KeyRound size={22} />
-        </div>
+        <ol className="pgc-steps" aria-label="Password reset progress">
+          {stepLabels.map((label, i) => {
+            const stepNo = i + 1;
+            const state = stepNo < currentStep ? 'done' : stepNo === currentStep ? 'current' : '';
+            return (
+              <li
+                key={label}
+                className={`pgc-step ${state}`}
+                aria-current={state === 'current' ? 'step' : undefined}
+              >
+                <span className="pgc-step-dot">
+                  {state === 'done' ? <Check size={15} aria-hidden="true" /> : stepNo}
+                </span>
+                <span className="pgc-step-label">{label}</span>
+              </li>
+            );
+          })}
+        </ol>
 
-        <h1 className="auth-panel-title auth-centered-title">{isResetMode ? 'Set a new password' : 'Reset your password'}</h1>
-        <p className="auth-panel-subtitle auth-centered-subtitle">
-          {isResetMode ? 'Choose a new password to regain access to your PinGuru workspace.' : 'Enter your account email and we will send a secure reset link.'}
+        <h1 className="pgc-auth-heading">
+          {isResetMode ? 'Set a new password' : 'Forgot your password?'}
+        </h1>
+        <p className="pgc-auth-sub">
+          {isResetMode
+            ? 'Choose a new password for your PinGuru account. You will sign in with it right after.'
+            : 'No problem. Enter the email you signed up with and we will send you a secure link to set a new password.'}
         </p>
 
         {error && (
-          <div className="auth-alert error auth-alert-spaced">
-            <AlertCircle size={15} className="flex-shrink-0" />
+          <div className="pgc-alert pgc-alert-error" role="alert">
+            <AlertCircle size={17} aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
         {message && !error && (
-          <div className="auth-alert success auth-alert-spaced">
-            <CheckCircle size={15} className="flex-shrink-0" />
+          <div className="pgc-alert pgc-alert-success" role="status">
+            <CheckCircle size={17} aria-hidden="true" />
             <span>{message}</span>
           </div>
         )}
 
         {isResetMode ? (
-          <form className="auth-panel-form" onSubmit={handleReset}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="email">Email</label>
-              <div className="auth-input-wrap">
-                <Mail size={16} className="auth-input-icon" />
+          <form className="pgc-form" onSubmit={handleReset}>
+            <div>
+              <label className="label-text" htmlFor="email">Email address</label>
+              <div className="pgc-field">
+                <span className="pgc-field-icon" aria-hidden="true"><Mail size={17} /></span>
                 <input
                   id="email"
-                  className="form-input"
+                  className="input-glass pgc-has-icon"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -124,31 +160,36 @@ const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="newPassword">New password</label>
-              <div className="auth-input-wrap">
-                <KeyRound size={16} className="auth-input-icon" />
+            <div>
+              <label className="label-text" htmlFor="newPassword">New password</label>
+              <div className="pgc-field">
+                <span className="pgc-field-icon" aria-hidden="true"><KeyRound size={17} /></span>
                 <input
                   id="newPassword"
-                  className="form-input"
-                  type="password"
+                  className="input-glass pgc-has-icon pgc-has-toggle"
+                  type={showPassword ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
                   autoComplete="new-password"
                   placeholder="At least 8 characters"
+                  aria-describedby="new-password-help"
                 />
+                {passwordToggle}
               </div>
+              <p id="new-password-help" className="help-text">
+                Use at least 8 characters. A mix of letters, numbers and a symbol is stronger.
+              </p>
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="confirmPassword">Confirm new password</label>
-              <div className="auth-input-wrap">
-                <KeyRound size={16} className="auth-input-icon" />
+            <div>
+              <label className="label-text" htmlFor="confirmPassword">Type it again</label>
+              <div className="pgc-field">
+                <span className="pgc-field-icon" aria-hidden="true"><KeyRound size={17} /></span>
                 <input
                   id="confirmPassword"
-                  className="form-input"
-                  type="password"
+                  className="input-glass pgc-has-icon pgc-has-toggle"
+                  type={showPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
@@ -158,23 +199,26 @@ const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="auth-gradient-btn"
-            >
-              {loading ? 'Updating...' : 'Reset password'}
+            <button type="submit" disabled={loading} className="neon-btn pgc-submit">
+              {loading ? (
+                <>
+                  <span className="pgc-spinner" aria-hidden="true" />
+                  <span>Updating password…</span>
+                </>
+              ) : (
+                'Set new password'
+              )}
             </button>
           </form>
         ) : (
-          <form className="auth-panel-form" onSubmit={handleRequest}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="email">Email</label>
-              <div className="auth-input-wrap">
-                <Mail size={16} className="auth-input-icon" />
+          <form className="pgc-form" onSubmit={handleRequest}>
+            <div>
+              <label className="label-text" htmlFor="email">Email address</label>
+              <div className="pgc-field">
+                <span className="pgc-field-icon" aria-hidden="true"><Mail size={17} /></span>
                 <input
                   id="email"
-                  className="form-input"
+                  className="input-glass pgc-has-icon"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -185,23 +229,30 @@ const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="auth-gradient-btn"
-            >
-              {loading ? 'Sending reset link...' : 'Send reset link'}
+            <button type="submit" disabled={loading} className="neon-btn pgc-submit">
+              {loading ? (
+                <>
+                  <span className="pgc-spinner" aria-hidden="true" />
+                  <span>Sending reset link…</span>
+                </>
+              ) : (
+                'Email me a reset link'
+              )}
             </button>
 
             {requested && (
-              <p className="auth-request-note">If the email exists, you will receive a reset link shortly.</p>
+              <p className="help-text" style={{ margin: 0 }}>
+                If an account exists for this email, the reset link is on its way.
+                It can take a minute — check your spam folder too.
+              </p>
             )}
           </form>
         )}
 
-        <p className="auth-panel-footer">
-          <Link to="/login" className="inline-flex items-center gap-1">
-            <ArrowLeft size={14} /> Back to sign in
+        <p className="pgc-footer-note">
+          <Link to="/login" className="pgc-link">
+            <ArrowLeft size={16} aria-hidden="true" style={{ marginRight: 6 }} />
+            Back to sign in
           </Link>
         </p>
       </div>

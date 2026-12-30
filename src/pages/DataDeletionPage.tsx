@@ -9,7 +9,7 @@ const DELETION_SUBJECT = encodeURIComponent('Delete my PinGuru account');
 
 const DataDeletionPage: React.FC = () => (
   <LegalShell
-    icon={<Trash2 size={24} className="text-primary" />}
+    icon={<Trash2 size={24} />}
     title="Data Deletion"
     lastUpdated={LAST_UPDATED}
     intro="You can remove PinGuru's access to Instagram and have your account and data deleted at any time. This page explains how, and what happens when you do."

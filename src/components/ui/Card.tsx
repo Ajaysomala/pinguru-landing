@@ -9,8 +9,8 @@ interface CardProps {
 
 export const Card: React.FC<CardProps> = ({ children, className, padding = true }) => (
   <div className={classNames(
-    'bg-white border border-slate-200 rounded-xl shadow-sm',
-    padding ? 'p-5' : '',
+    'glass',
+    padding ? 'p-5 sm:p-6' : '',
     className,
   )}>
     {children}
@@ -25,11 +25,11 @@ interface CardHeaderProps {
 }
 
 export const CardHeader: React.FC<CardHeaderProps> = ({ title, subtitle, action, className }) => (
-  <div className={classNames('flex items-start justify-between mb-4', className)}>
-    <div>
-      <h3 className="font-display font-semibold text-slate-900 text-[0.9375rem]">{title}</h3>
-      {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+  <div className={classNames('flex items-start justify-between gap-3 mb-4', className)}>
+    <div className="min-w-0">
+      <h3 className="font-display font-bold text-[var(--text-1)] text-base">{title}</h3>
+      {subtitle && <p className="text-sm text-[var(--text-2)] mt-0.5">{subtitle}</p>}
     </div>
-    {action && <div className="flex-shrink-0 ml-4">{action}</div>}
+    {action && <div className="flex-shrink-0">{action}</div>}
   </div>
 );

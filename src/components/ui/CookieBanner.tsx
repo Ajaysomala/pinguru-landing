@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { storage } from '../../lib/storage';
 
 const CONSENT_KEY = 'pg_cookie_consent_v1';
 
@@ -7,27 +8,19 @@ export const CookieBanner: React.FC = () => {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    try {
-      if (!localStorage.getItem(CONSENT_KEY)) setVisible(true);
-    } catch {
-      setVisible(true);
-    }
+    if (!storage.get(CONSENT_KEY)) setVisible(true);
   }, []);
 
   const accept = (value: 'all' | 'essential') => {
-    try {
-      localStorage.setItem(CONSENT_KEY, value);
-    } catch {
-      /* ignore */
-    }
+    storage.set(CONSENT_KEY, value);
     setVisible(false);
   };
 
   if (!visible) return null;
 
   return (
-    <div className="pg-cookie-banner" role="dialog" aria-label="Cookie consent">
-      <div className="pg-cookie-banner-inner">
+    <div className="pg-cookie-banner animate-fade-up" role="region" aria-label="Cookie consent">
+      <div className="pg-cookie-banner-inner glass-strong">
         <div>
           <p className="pg-cookie-title">We use cookies</p>
           <p className="pg-cookie-copy">

@@ -8,22 +8,33 @@ interface ToggleProps {
 }
 
 export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, disabled = false, label }) => (
-  <label className="flex items-center gap-2 cursor-pointer select-none">
-    <div className="relative">
+  <label className={`flex items-center gap-2.5 select-none min-h-[44px] ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+    <span className="relative inline-flex shrink-0">
       <input
         type="checkbox"
-        className="sr-only"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className="sr-only peer"
         checked={checked}
         onChange={e => onChange(e.target.checked)}
         disabled={disabled}
       />
-      <div className={`w-11 h-6 rounded-full transition-colors duration-200 ${
-        checked ? 'bg-primary' : 'bg-slate-200'
-      } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`} />
-      <div className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200 ${
-        checked ? 'translate-x-6' : 'translate-x-1'
-      }`} />
-    </div>
-    {label && <span className="text-sm font-medium text-slate-700">{label}</span>}
+      <span
+        aria-hidden="true"
+        className={`block w-12 h-7 rounded-full border transition-all duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-transparent ${
+          checked
+            ? 'bg-gradient-to-r from-violet-600 via-pink-500 to-cyan-500 border-white/25 shadow-[0_0_18px_rgba(124,58,237,0.5)]'
+            : 'bg-slate-400/30 dark:bg-white/10 border-[var(--glass-border)]'
+        }`}
+      />
+      <span
+        aria-hidden="true"
+        className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-200 ${
+          checked ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </span>
+    {label && <span className="text-sm font-semibold text-[var(--text-1)]">{label}</span>}
   </label>
 );
