@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight, Check, Lock, Eye, EyeOff } from 'lucide-react';
 import { verifyEmailOtp, resendEmailOtp, getMe } from '../lib/api';
@@ -138,7 +139,7 @@ const VerifyEmailPage: React.FC = () => {
     <div className="pgc-auth-centered pgc-page clear-auth">
       <div className="pgc-otp-card glass">
         <Link to="/" className="pgc-brand" style={{ justifyContent: 'center', marginBottom: 20 }}>
-          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={40} />
           <span>PinGuru</span>
         </Link>
 

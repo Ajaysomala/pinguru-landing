@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle, Check } from 'lucide-react';
 import { updateOnboarding, getMe } from '../lib/api';
@@ -82,7 +83,7 @@ const OnboardingPage: React.FC = () => {
       {/* Showcase side: setup checklist */}
       <section className="pgc-auth-showcase" aria-label="Setup checklist">
         <div className="pgc-brand" aria-label="PinGuru">
-          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={40} />
           <span>PinGuru</span>
         </div>
 
@@ -114,7 +115,7 @@ const OnboardingPage: React.FC = () => {
       {/* Compact header on mobile */}
       <div className="pgc-auth-mobilehead glass">
         <div className="pgc-brand" aria-label="PinGuru">
-          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={40} />
           <span>PinGuru</span>
         </div>
         <p className="pgc-showcase-copy" style={{ fontSize: '0.9375rem' }}>

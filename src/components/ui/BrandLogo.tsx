@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import PinGuruMark from '../PinGuruMark';
 
 interface BrandLogoProps {
   to?: string;
@@ -16,7 +17,7 @@ const sizeMap = {
   lg: { mark: 48, text: '1.5rem', radius: 16 },
 };
 
-/** Blue chat bubble with a white tick, plus the PinGuru wordmark. */
+/** New PinGuru mark (blue rounded square, white P, amber dot) plus wordmark. */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   to = '/',
   size = 'md',
@@ -33,33 +34,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       aria-label="PinGuru home"
       onClick={onClick}
     >
-      <span
-        className="pg-brand-mark"
-        style={{
-          width: s.mark,
-          height: s.mark,
-          /* Bubble shape: round corners, one small corner bottom-left */
-          borderRadius: `${s.radius}px ${s.radius}px ${s.radius}px 4px`,
-        }}
-        aria-hidden="true"
-      >
-        <svg
-          width={Math.round(s.mark * 0.58)}
-          height={Math.round(s.mark * 0.58)}
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path
-            d="M4.5 12.5 L9.5 17.5 L19.5 6.5"
-            stroke="#FFFFFF"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
+      <PinGuruMark size={s.mark} />
       {showWordmark && (
         <span className="pg-brand-wordmark" style={{ fontSize: s.text }}>
           PinGuru

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { getPlans } from '../lib/api';
+import PinGuruMark from '../components/PinGuruMark';
 import '../styles/landing.css';
 
 /* Landing — "clear" redesign (1-landing).
@@ -12,10 +13,7 @@ import '../styles/landing.css';
 
 const Logo: React.FC = () => (
   <Link to="/" className="pgc-l-logo" aria-label="PinGuru home">
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-      <path d="M4 6a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H14l-8 8v-8.5A4 4 0 0 1 4 20z" fill="currentColor" className="pgc-l-logo-bubble" />
-      <path d="M11 13l4.5 4.5L24 9" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <PinGuruMark size={34} />
     PinGuru
   </Link>
 );
@@ -371,7 +369,7 @@ const Pricing: React.FC = () => {
 const Footer: React.FC = () => (
   <footer className="pgc-l-footer">
     <div className="pgc-l-footer-inner">
-      <span className="pgc-l-footer-made">PinGuru, made in India</span>
+      <span className="pgc-l-footer-made" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><PinGuruMark size={24} /> PinGuru, made in India</span>
       <nav aria-label="Footer" className="pgc-l-footer-links">
         <Link to="/blog">Blog</Link>
         <Link to="/support">Support</Link>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowRight, Clock, Search, BookOpen, Tag, ChevronRight,
@@ -187,7 +188,7 @@ const BlogNav: React.FC = () => {
     <nav className="landing-nav" aria-label="Main">
       <div className="landing-nav-inner glass lp-nav-glass">
         <Link to="/" className="landing-nav-logo" aria-label="PinGuru home">
-          <span className="landing-nav-logo-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={38} />
           <span className="landing-nav-logo-text">PinGuru</span>
         </Link>
         <div className="landing-nav-links">

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle, ArrowLeft, KeyRound, Mail, Eye, EyeOff, Check } from 'lucide-react';
 import { requestPasswordReset, resetPassword } from '../lib/api';
@@ -97,7 +98,7 @@ const ForgotPasswordPage: React.FC = () => {
     <div className="pgc-auth-centered pgc-page clear-auth">
       <div className="pgc-auth-card glass">
         <Link to="/" className="pgc-brand" style={{ marginBottom: 20 }}>
-          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={40} />
           <span>PinGuru</span>
         </Link>
 

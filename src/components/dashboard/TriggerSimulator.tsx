@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Send, RefreshCw, CheckCircle2 } from 'lucide-react';
 import type { Rule } from '../../lib/types';
+import PinGuruMark from '../PinGuruMark';
 import '../../styles/dashboard.css';
 
 interface TriggerSimulatorProps {
@@ -79,7 +80,7 @@ export const TriggerSimulator: React.FC<TriggerSimulatorProps> = ({
   return (
     <div className="pg-sim">
       <div className="pg-sim-head">
-        <span className="pg-sim-avatar" aria-hidden="true">PG</span>
+        <PinGuruMark size={44} />
         <div className="pg-sim-head-copy">
           <span className="pg-sim-name">@{instagramUsername}</span>
           <span className="pg-sim-sub">Instagram DM demo. Nothing is sent.</span>

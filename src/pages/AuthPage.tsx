@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -151,7 +152,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
       {/* Form side */}
       <section className="pgc-auth-formwrap">
         <div className="pgc-auth-card pgc-neu-card">
-          <Link to="/" className="pgc-neu-brand">PinGuru</Link>
+          <Link to="/" className="pgc-neu-brand"><PinGuruMark size={36} /> PinGuru</Link>
           <h1 className="pgc-auth-heading">
             {mode === 'login' ? 'Welcome back' : 'Create your account'}
           </h1>
