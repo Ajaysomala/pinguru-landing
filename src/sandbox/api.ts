@@ -6,7 +6,7 @@
 // never ship to real users. The backend independently 404s every
 // /sandbox/* endpoint outside sandbox mode (Pinguru PR #11).
 
-import { apiRequest } from '../lib/api';
+import { apiRequest, API_BASE_URL } from '../lib/api';
 
 export const TEST_EMAIL_DOMAIN = 'test1234.com';
 export const TEST_OTP = '1234';
@@ -88,4 +88,16 @@ export function sandboxSimulateInstagram(eventType: SandboxInstagramEvent, text:
     method: 'POST',
     body: JSON.stringify({ event_type: eventType, text }),
   });
+}
+
+/** API base this build points at — shown to testers, never a secret. */
+export const SANDBOX_API_BASE = API_BASE_URL;
+
+/** Sentence-case environment name for headings, e.g. "Staging". */
+export function environmentLabel(environment: string | undefined): string {
+  const value = (environment || 'sandbox').trim().toLowerCase();
+  if (value === 'development' || value === 'dev') return 'Development';
+  if (value === 'staging') return 'Staging';
+  if (value === 'test') return 'Test';
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }

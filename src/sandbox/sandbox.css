@@ -1,101 +1,540 @@
-/* Sandbox/testing UI — only loaded in non-production builds. */
+/* ============================================================
+   sandbox.css — development / staging testing UI only.
+   This file is imported only by src/sandbox/* modules, which
+   are dead-code-eliminated from production builds (see
+   lib/environment.ts). Clear theme: ink #0E1433, blue #1F3FE0,
+   flat tints, Bricolage Grotesque headings, Figtree body.
+   Every interactive element is at least 44px tall.
+   ============================================================ */
 
+/* ---------- Environment banner ----------
+   In normal document flow (sticky, never fixed) at the very top
+   of the app, so it pushes content down instead of covering the
+   sidebar, header, drawer or bottom bar. It publishes its height
+   as --pg-env-banner-height so the app shell and auth screens
+   size themselves to the remaining viewport. */
 .pg-sandbox-banner {
   position: sticky;
   top: 0;
-  z-index: 55;
+  z-index: 30;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px 14px;
-  padding: 8px 16px;
+  gap: 4px 14px;
+  padding: 6px 16px;
+  padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  background: var(--ink, #0E1433);
+  color: #FFFFFF;
+  font-family: var(--font-sans, 'Figtree', system-ui, sans-serif);
+  font-size: 0.9375rem;
+  line-height: 1.4;
   text-align: center;
+}
+.pg-sandbox-banner-env {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--amber-tint, #FFF1D6);
+  color: var(--ink, #0E1433);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #fff7ed;
-  background: linear-gradient(100deg, #92400e 0%, #be185d 55%, #6d28d9 115%);
-  box-shadow: 0 10px 30px rgba(190, 24, 93, 0.35);
+  white-space: nowrap;
+}
+.pg-sandbox-banner-text { font-weight: 600; }
+.pg-sandbox-banner-api {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  color: var(--blue-mid, #B9C7FF);
+  overflow-wrap: anywhere;
 }
 .pg-sandbox-banner a {
-  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: #FFFFFF;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
+  border-radius: 10px;
 }
-.pg-sandbox-banner .pg-sandbox-env {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 999px;
-  padding: 2px 10px;
+.pg-sandbox-banner a:hover { color: var(--blue-mid, #B9C7FF); }
+.pg-sandbox-banner a:focus-visible {
+  outline: 3px solid #FFFFFF;
+  outline-offset: 2px;
 }
 
+/* Auth screens shrink by the banner height so the card still fits
+   one viewport in development/staging (variable is 0 in prod,
+   where this stylesheet is not loaded at all). */
+.pgc-auth-neu { min-height: calc(100dvh - var(--pg-env-banner-height, 0px)); }
+
+/* ---------- Shared card / panel ---------- */
 .pg-sandbox-card {
-  border: 1.5px dashed rgba(245, 158, 11, 0.65);
+  border: 1.5px dashed var(--blue, #1F3FE0);
   border-radius: 20px;
-  padding: 16px;
+  padding: 18px;
   margin-top: 18px;
-  background: rgba(245, 158, 11, 0.07);
-  backdrop-filter: blur(14px);
+  background: var(--blue-tint, #E9EEFF);
+  color: var(--ink, #0E1433);
+  font-family: var(--font-sans, 'Figtree', system-ui, sans-serif);
+  text-align: left;
 }
 .pg-sandbox-card h2,
 .pg-sandbox-card h3 {
-  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: var(--font-display, 'Bricolage Grotesque', 'Figtree', sans-serif);
+  font-size: 1.0625rem;
   font-weight: 800;
+  letter-spacing: -0.01em;
   margin: 0 0 6px;
+  color: var(--ink, #0E1433);
 }
 .pg-sandbox-card p {
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: 0.9375rem;
+  line-height: 1.55;
   margin: 0;
-  color: var(--text-2, inherit);
+  color: var(--ink-soft, #434A6B);
 }
+.pg-sandbox-card p strong { color: var(--ink, #0E1433); }
+.pg-sandbox-env-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--amber-tint, #FFF1D6);
+  color: var(--amber-text, #7A4D00);
+  font-family: var(--font-sans, 'Figtree', sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* Test sign-in card inside the soft neumorphic auth screen:
+   same raised/inset shadows as .pgc-neu-card so it belongs there. */
+.pgc-auth-neu .pg-sandbox-card {
+  border: 0;
+  border-radius: 24px;
+  background: var(--neu-bg, #E9EAF4);
+  box-shadow:
+    inset 5px 5px 12px rgba(163, 168, 205, 0.5),
+    inset -5px -5px 12px rgba(255, 255, 255, 0.95);
+  margin: 18px 0 4px;
+}
+.pgc-auth-neu .pg-sandbox-card h2 { color: var(--neu-ink, #22233F); }
+.pgc-auth-neu .pg-sandbox-card p { color: var(--neu-ink2, #474B6E); }
+.pgc-auth-neu .pg-sandbox-plan-btn {
+  background: var(--neu-bg, #E9EAF4);
+  border: 0;
+  box-shadow:
+    5px 5px 12px rgba(163, 168, 205, 0.6),
+    -5px -5px 12px rgba(255, 255, 255, 0.95);
+}
+.pgc-auth-neu .pg-sandbox-plan-btn:hover:not(:disabled) { background: #FFFFFF; }
+.pgc-auth-neu .pg-sandbox-plan-btn:active:not(:disabled) {
+  box-shadow:
+    inset 4px 4px 10px rgba(163, 168, 205, 0.55),
+    inset -4px -4px 10px rgba(255, 255, 255, 0.95);
+}
+
+/* One-tap test account rows: plan on the left, email underneath. */
+.pg-sandbox-plan-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.pg-sandbox-plan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--control, #747B99);
+  background: #FFFFFF;
+  color: var(--ink, #0E1433);
+  font-family: var(--font-sans, 'Figtree', sans-serif);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+.pg-sandbox-plan-btn:hover:not(:disabled) {
+  background: var(--blue-tint, #E9EEFF);
+  border-color: var(--blue, #1F3FE0);
+}
+.pg-sandbox-plan-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.pg-sandbox-plan-btn:focus-visible {
+  outline: 3px solid var(--blue, #1F3FE0);
+  outline-offset: 2px;
+}
+.pg-sandbox-plan-name { display: block; font-size: 1rem; font-weight: 800; }
+.pg-sandbox-plan-email {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-soft, #434A6B);
+  overflow-wrap: anywhere;
+}
+.pg-sandbox-plan-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--blue, #1F3FE0);
+}
+
+/* ---------- Buttons / actions ---------- */
 .pg-sandbox-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 14px;
 }
+.pg-sandbox-actions .neon-btn,
+.pg-sandbox-actions .ghost-btn {
+  min-height: 48px;
+  white-space: normal;
+  text-align: center;
+}
+.pg-sandbox-actions .neon-btn:focus-visible,
+.pg-sandbox-actions .ghost-btn:focus-visible,
+.pg-sandbox-chip-btn:focus-visible,
+.pg-sandbox-copy-btn:focus-visible {
+  outline: 3px solid var(--blue, #1F3FE0);
+  outline-offset: 2px;
+}
+.pg-sandbox-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--control, #747B99);
+  background: #FFFFFF;
+  color: var(--ink, #0E1433);
+  font-family: var(--font-sans, 'Figtree', sans-serif);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pg-sandbox-chip-btn:hover { background: var(--blue-tint, #E9EEFF); border-color: var(--blue, #1F3FE0); }
+.pg-sandbox-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--control, #747B99);
+  background: #FFFFFF;
+  color: var(--blue, #1F3FE0);
+  font-family: var(--font-sans, 'Figtree', sans-serif);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pg-sandbox-copy-btn:hover { background: var(--blue-tint, #E9EEFF); }
+
+/* ---------- Result / status messages ---------- */
 .pg-sandbox-result {
-  margin-top: 12px;
-  border-radius: 14px;
-  padding: 12px 14px;
-  font-size: 0.875rem;
+  margin-top: 14px;
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 0.9375rem;
   line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
+  color: var(--ink, #0E1433);
+  text-align: left;
 }
 .pg-sandbox-result.is-ok {
-  border: 1px solid rgba(16, 185, 129, 0.55);
-  background: rgba(16, 185, 129, 0.1);
+  border: 1.5px solid var(--green, #0B6B4B);
+  background: var(--green-tint, #DDF5EA);
 }
 .pg-sandbox-result.is-error {
-  border: 1px solid rgba(244, 63, 94, 0.55);
-  background: rgba(244, 63, 94, 0.1);
+  border: 1.5px solid var(--error, #B3261E);
+  background: var(--error-tint, #FDECEA);
+}
+.pg-sandbox-result-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 1rem;
+}
+.pg-sandbox-result-next { margin-top: 4px; color: var(--ink-soft, #434A6B); }
+.pg-sandbox-result details { margin-top: 10px; }
+.pg-sandbox-result summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--blue, #1F3FE0);
+  cursor: pointer;
+}
+.pg-sandbox-result pre {
+  margin: 6px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 280px;
+  overflow: auto;
+}
+
+/* ---------- Tools page ---------- */
+.pg-sandbox-page {
+  /* Clear the phone bottom bar + home indicator. */
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .pg-sandbox-page { padding-bottom: 40px; }
+}
+.pg-sandbox-status-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.pg-sandbox-status-strip li {
+  background: var(--grey-tint, #F1F3FB);
+  border-radius: 20px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.pg-sandbox-status-strip .pg-sandbox-stat-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #434A6B);
+}
+.pg-sandbox-status-strip .pg-sandbox-stat-value {
+  display: block;
+  margin-top: 4px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink, #0E1433);
+  overflow-wrap: anywhere;
+}
+.pg-sandbox-status-strip .pg-sandbox-stat-value.is-mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 .pg-sandbox-grid {
   display: grid;
   gap: 16px;
+  align-items: start;
 }
 @media (min-width: 900px) {
-  .pg-sandbox-grid {
-    grid-template-columns: 1fr 1fr;
-  }
+  .pg-sandbox-grid { grid-template-columns: 1fr 1fr; }
+  .pg-sandbox-grid .pg-sandbox-panel-wide { grid-column: 1 / -1; }
 }
-.pg-sandbox-field {
-  display: grid;
-  gap: 6px;
+.pg-sandbox-panel {
+  background: var(--grey-tint, #F1F3FB);
+  border-radius: 28px;
+  padding: clamp(20px, 3vw, 28px);
+  color: var(--ink, #0E1433);
+  font-family: var(--font-sans, 'Figtree', sans-serif);
+}
+.pg-sandbox-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display, 'Bricolage Grotesque', 'Figtree', sans-serif);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.pg-sandbox-panel .pg-sandbox-panel-intro {
+  margin-top: 8px;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink-soft, #434A6B);
+}
+.pg-sandbox-expect {
   margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-soft, #434A6B);
 }
+.pg-sandbox-expect strong { color: var(--ink, #0E1433); }
+.pg-sandbox-field { display: grid; gap: 6px; margin-top: 14px; }
+.pg-sandbox-field .input-glass { min-height: 52px; }
+.pg-sandbox-field select.input-glass { appearance: auto; }
 .pg-sandbox-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+.pg-sandbox-reference-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-sandbox-reference-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  font-size: 0.9375rem;
+}
+.pg-sandbox-reference-list .pg-sandbox-ref-label { font-weight: 800; }
+.pg-sandbox-reference-list .pg-sandbox-ref-value {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.875rem;
+  color: var(--ink-soft, #434A6B);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- QA checklist ---------- */
+.pg-sandbox-checklist {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-sandbox-checklist label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  cursor: pointer;
+}
+.pg-sandbox-checklist label:hover { background: var(--blue-tint, #E9EEFF); }
+.pg-sandbox-checklist input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  accent-color: var(--blue, #1F3FE0);
+  cursor: pointer;
+}
+.pg-sandbox-checklist input[type='checkbox']:focus-visible {
+  outline: 3px solid var(--blue, #1F3FE0);
+  outline-offset: 2px;
+}
+.pg-sandbox-checklist .pg-sandbox-check-label {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.pg-sandbox-checklist .pg-sandbox-check-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink-soft, #434A6B);
+}
+.pg-sandbox-checklist .is-done .pg-sandbox-check-label {
+  color: var(--ink-soft, #434A6B);
+  text-decoration: line-through;
+}
+.pg-sandbox-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.pg-sandbox-progress-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--blue, #1F3FE0);
+  transition: width 250ms ease;
+}
+
+/* ---------- Test checkout ---------- */
+.pg-sandbox-summary {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  font-size: 0.9375rem;
+}
+.pg-sandbox-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pg-sandbox-summary dt { color: var(--ink-soft, #434A6B); font-weight: 600; }
+.pg-sandbox-summary dd { margin: 0; font-weight: 800; text-align: right; }
+.pg-sandbox-checkout-actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  margin-top: 18px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pg-sandbox-checkout-actions .neon-btn,
+.pg-sandbox-checkout-actions .ghost-btn {
+  min-height: 52px;
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  .pg-sandbox-checkout-actions { flex-direction: row; justify-content: flex-end; }
+  .pg-sandbox-checkout-actions .neon-btn,
+  .pg-sandbox-checkout-actions .ghost-btn { width: auto; }
+}
+
+/* Compact two-row banner on phones: chip + message, then API + link. */
+@media (max-width: 640px) {
+  .pg-sandbox-banner {
+    justify-content: flex-start;
+    text-align: left;
+    gap: 0 10px;
+    padding: 6px 14px;
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+    font-size: 0.875rem;
+  }
+  .pg-sandbox-banner-text { flex: 1 1 200px; }
+  .pg-sandbox-banner-api {
+    order: 3;
+    flex: 1 1 180px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pg-sandbox-banner a { order: 4; margin-left: auto; }
 }

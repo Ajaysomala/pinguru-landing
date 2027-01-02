@@ -33,7 +33,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, user, authError })
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[var(--white)] text-[var(--ink)] antialiased relative font-sans">
+    <div className="flex h-[calc(100dvh-var(--pg-env-banner-height,0px))] w-full overflow-hidden bg-[var(--white)] text-[var(--ink)] antialiased relative font-sans">
       <a
         href="#pg-main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:px-4 focus:py-2.5 focus:rounded-[14px] focus:bg-[var(--blue)] focus:text-white focus:font-bold"
