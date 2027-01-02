@@ -25,10 +25,13 @@
     <meta name="twitter:title" content="PinGuru – Instagram DM Automation & Growth Suite" />
     <meta name="twitter:description" content="Professional Instagram DM automation, keyword auto-replies, story mentions, analytics, and notification center for creators and brands." />
     <meta name="twitter:image" content="https://pinguru.me/og-image.png" />
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <!-- Only favicon.svg is in public/ right now. The raster set
+         (favicon.ico, favicon-48.png, favicon-96.png,
+         apple-touch-icon.png, icon-192.png, icon-512.png) still needs
+         uploading to public/ — the GitHub push tool is text-only.
+         Re-add those <link> tags and manifest PNG entries once the
+         files exist; until then referencing them only causes 404s. -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>PinGuru – Instagram DM Automation & Growth Suite</title>
 
@@ -74,7 +77,7 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "url": "https://pinguru.me/",
-      "logo": "https://pinguru.me/icon-512.png",
+      "logo": "https://pinguru.me/favicon.svg",
       "description": "Instagram DM automation and growth suite for creators and brands, with Hinglish keyword matching.",
       "creator": { "@id": "https://ajaysomala.github.io/#person" },
       "offers": {

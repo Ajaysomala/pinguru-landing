@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Zap, Camera, BarChart2, CreditCard, Settings, LogOut, X, LifeBuoy, Users } from 'lucide-react';
+import { LayoutDashboard, Zap, Share2, BarChart3, CreditCard, Settings, LogOut, X, LifeBuoy, Users, User as UserIcon, FlaskConical } from 'lucide-react';
 import { logout } from '../../lib/api';
 import { getInitial, getDisplayName, toTitleCase } from '../../lib/utils';
 import type { User } from '../../lib/types';
@@ -12,13 +12,14 @@ interface MobileDrawerProps {
   user: User | null;
 }
 
+/* Same options and order as the desktop sidebar. */
 const navItems = [
-  { label: 'Home', href: '/dashboard', icon: Home },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Automations', href: '/rules', icon: Zap },
-  { label: 'Instagram', href: '/connect', icon: Camera },
-  { label: 'People', href: '/contacts', icon: Users },
-  { label: 'Results', href: '/analytics', icon: BarChart2 },
-  { label: 'Plan', href: '/billing', icon: CreditCard },
+  { label: 'Connect Instagram', href: '/connect', icon: Share2 },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { label: 'Contacts', href: '/contacts', icon: Users },
+  { label: 'Plan & Billing', href: '/billing', icon: CreditCard },
   { label: 'Settings', href: '/settings', icon: Settings },
   { label: 'Support', href: '/support', icon: LifeBuoy },
 ];
@@ -73,6 +74,24 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user 
         </nav>
 
         <div className="sidebar-footer">
+          {__PG_NON_PRODUCTION_BUILD__ && (
+            <NavLink
+              to="/sandbox-tools"
+              onClick={onClose}
+              className={({ isActive }) => `sidebar-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <FlaskConical size={20} aria-hidden="true" />
+              Sandbox tools
+            </NavLink>
+          )}
+          <NavLink
+            to="/settings/profile"
+            onClick={onClose}
+            className={({ isActive }) => `sidebar-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <UserIcon size={20} aria-hidden="true" />
+            Profile
+          </NavLink>
           <div className="sidebar-user sidebar-user-mobile">
             <div className="sidebar-avatar" aria-hidden="true">{initial}</div>
             <div className="sidebar-user-info">

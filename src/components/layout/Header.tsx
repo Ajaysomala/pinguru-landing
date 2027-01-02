@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate, NavLink } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
+  Menu,
   Search,
   Plus,
   User,
@@ -21,23 +22,37 @@ import { storage } from '../../lib/storage';
 
 interface HeaderProps {
   onOpenNewRuleModal: () => void;
+  onMenuClick: () => void;
 }
 
-const NAV_ITEMS = [
-  { label: 'Home', path: '/dashboard' },
-  { label: 'Automations', path: '/rules' },
-  { label: 'People', path: '/contacts' },
-  { label: 'Results', path: '/analytics' },
-];
+const PAGE_TITLES: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/rules': 'Automations',
+  '/connect': 'Connect Instagram',
+  '/analytics': 'Analytics',
+  '/contacts': 'Contacts',
+  '/billing': 'Plan & Billing',
+  '/settings': 'Settings',
+  '/settings/profile': 'Profile',
+  '/support': 'Support',
+  '/refund': 'Refund',
+};
 
 /**
- * App top bar ("clear" design). Desktop shows the main menu here instead
- * of a sidebar; phones use the bottom bar plus this profile menu.
- * Search, Instagram status, plan label and log out keep their existing
- * behaviour.
+ * App header beside the restored sidebar (clear flat light theme).
+ * Desktop: Workspace / page title, search, Instagram status, new
+ * automation, profile menu. Phones: menu button (opens the drawer
+ * with every option), brand, new automation, profile menu; the
+ * bottom bar covers the main tabs. Search, Instagram status, plan
+ * label and log out keep their existing behaviour.
  */
-export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal, onMenuClick }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const pageTitle = PAGE_TITLES[location.pathname]
+    ?? (__PG_NON_PRODUCTION_BUILD__ && location.pathname === '/sandbox-tools'
+      ? 'Sandbox tools'
+      : location.pathname.startsWith('/rules') ? 'Automations' : 'Dashboard');
   const { user } = useAuth();
   const { showToast } = useToast();
   const [signingOut, setSigningOut] = useState(false);
@@ -90,19 +105,25 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
 
   return (
     <header className="min-h-[72px] px-4 sm:px-6 lg:px-8 border-b border-[var(--line)] bg-[var(--white)] sticky top-0 z-30 flex items-center gap-3 pt-[env(safe-area-inset-top,0px)]">
-      {/* Brand + desktop menu */}
-      <BrandLogo to="/dashboard" size="md" />
-      <nav aria-label="Main" className="pg-shell-nav hidden lg:flex">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) => `pg-nav-link ${isActive ? 'active' : ''}`}
-          >
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
+      {/* Phones: drawer menu + brand. Desktop: workspace / page title
+          (the sidebar carries brand + navigation there). */}
+      <button
+        type="button"
+        onClick={onMenuClick}
+        aria-label="Open menu"
+        aria-haspopup="dialog"
+        className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[14px] text-[var(--ink)] hover:bg-[var(--grey-tint)] transition-colors cursor-pointer shrink-0"
+      >
+        <Menu className="w-6 h-6" aria-hidden="true" />
+      </button>
+      <span className="lg:hidden">
+        <BrandLogo to="/dashboard" size="sm" />
+      </span>
+      <div className="hidden lg:flex items-center gap-2 min-w-0">
+        <span className="text-[var(--ink-soft)] font-semibold">Workspace</span>
+        <span className="text-[var(--ink-soft)]" aria-hidden="true">/</span>
+        <span className="font-bold text-[var(--ink)] truncate">{pageTitle}</span>
+      </div>
 
       {/* Search automations */}
       <form
@@ -200,19 +221,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenNewRuleModal }) => {
 
               <button type="button" role="menuitem" onClick={() => goTo('/billing')} className="pg-menu-item">
                 <CreditCard className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>Plan</span>
+                <span>Plan &amp; Billing</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/connect')} className="pg-menu-item">
                 <Camera className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>Instagram</span>
+                <span>Connect Instagram</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/analytics')} className="pg-menu-item">
                 <BarChart2 className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>Results</span>
+                <span>Analytics</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/contacts')} className="pg-menu-item">
                 <Users className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>People</span>
+                <span>Contacts</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/settings/profile')} className="pg-menu-item">
                 <User className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />

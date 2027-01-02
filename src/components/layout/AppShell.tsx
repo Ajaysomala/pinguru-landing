@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from './Header';
+import { Sidebar } from './Sidebar';
+import { MobileDrawer } from './MobileDrawer';
 import { MobileBottomNav } from './MobileBottomNav';
 import { useToast } from '../../context/ToastContext';
+import type { User } from '../../lib/types';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface AppShellProps {
@@ -12,12 +15,17 @@ interface AppShellProps {
 }
 
 /**
- * App frame ("clear" design): a top bar on desktop, a bottom bar on
- * phones, white background. The sandbox banner and cookie banner are
- * mounted by App.tsx and keep their existing behaviour.
+ * App frame: restored sidebar navigation (Dashboard, Automations,
+ * Connect Instagram, Analytics, Contacts, Plan & Billing, Settings,
+ * Support, profile, log out) in the clear flat light theme. Desktop
+ * shows the sidebar beside the header; phones get a drawer with the
+ * same options plus the bottom bar. The sandbox banner and cookie
+ * banner are mounted by App.tsx and keep their existing behaviour.
  */
-export const AppShell: React.FC<AppShellProps> = ({ children, authError }) => {
+export const AppShell: React.FC<AppShellProps> = ({ children, user, authError }) => {
   const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { toastMessage, toastVariant } = useToast();
 
   const handleOpenNewRuleModal = () => {
@@ -33,9 +41,25 @@ export const AppShell: React.FC<AppShellProps> = ({ children, authError }) => {
         Skip to content
       </a>
 
-      {/* Main viewport: top bar + page */}
+      {/* Workspace sidebar (desktop) */}
+      <Sidebar
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed(!collapsed)}
+      />
+
+      {/* Mobile drawer: same options as the sidebar */}
+      <MobileDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        user={(user as User | null) ?? null}
+      />
+
+      {/* Main viewport: header + page */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10">
-        <Header onOpenNewRuleModal={handleOpenNewRuleModal} />
+        <Header
+          onOpenNewRuleModal={handleOpenNewRuleModal}
+          onMenuClick={() => setDrawerOpen(true)}
+        />
 
         <main
           id="pg-main-content"

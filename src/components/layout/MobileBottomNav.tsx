@@ -1,31 +1,36 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  Home,
+  LayoutDashboard,
   Zap,
+  Share2,
   Users,
-  CreditCard,
+  BarChart3,
+  LifeBuoy,
 } from 'lucide-react';
 
 /**
- * Phone bottom bar: Home, Automations, People, Plan.
- * Results, Instagram, Settings and Support stay reachable from the
- * profile menu in the top bar. Safe-area padding lives in
- * responsive.css (.pg-mobile-nav-inner).
+ * Phone bottom bar (restored tabs, clear flat light theme): Home,
+ * Rules, Connect, Contacts, Stats, Support. Plan & Billing, Settings,
+ * Profile and Log out stay reachable from the drawer (menu button)
+ * and the profile menu. Safe-area padding lives in responsive.css
+ * (.pg-mobile-nav-inner).
  */
 export const MobileBottomNav: React.FC = () => {
   const tabs = [
-    { label: 'Home', path: '/dashboard', icon: Home },
-    { label: 'Automations', path: '/rules', icon: Zap },
-    { label: 'People', path: '/contacts', icon: Users },
-    { label: 'Plan', path: '/billing', icon: CreditCard },
+    { label: 'Home', path: '/dashboard', icon: LayoutDashboard },
+    { label: 'Rules', path: '/rules', icon: Zap },
+    { label: 'Connect', path: '/connect', icon: Share2 },
+    { label: 'Contacts', path: '/contacts', icon: Users },
+    { label: 'Stats', path: '/analytics', icon: BarChart3 },
+    { label: 'Support', path: '/support', icon: LifeBuoy },
   ];
 
   return (
     <div className="pg-mobile-nav fixed z-40 lg:hidden">
       <nav
         aria-label="Primary"
-        className="pg-mobile-nav-inner grid grid-cols-4 items-stretch px-2 pt-2"
+        className="pg-mobile-nav-inner grid grid-cols-6 items-stretch px-2 pt-2"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -44,7 +49,7 @@ export const MobileBottomNav: React.FC = () => {
               {({ isActive }) => (
                 <>
                   <Icon className="w-[22px] h-[22px]" aria-hidden="true" />
-                  <span className={`text-[15px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>
+                  <span className={`text-[13px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>
                     {tab.label}
                   </span>
                 </>

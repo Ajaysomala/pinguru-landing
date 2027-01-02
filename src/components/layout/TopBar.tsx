@@ -12,17 +12,18 @@ interface TopBarProps {
 }
 
 const QUICK_LINKS = [
-  { label: 'Instagram', href: '/connect', icon: Camera, keywords: 'instagram connect oauth' },
+  { label: 'Connect Instagram', href: '/connect', icon: Camera, keywords: 'instagram connect oauth' },
   { label: 'Automations', href: '/rules', icon: Zap, keywords: 'automations word dm rules' },
-  { label: 'Plan', href: '/billing', icon: CreditCard, keywords: 'plan billing upgrade razorpay' },
+  { label: 'Plan & Billing', href: '/billing', icon: CreditCard, keywords: 'plan billing upgrade razorpay' },
   { label: 'Settings', href: '/settings', icon: Settings, keywords: 'profile account privacy delete' },
   { label: 'Support', href: '/support', icon: CircleHelp, keywords: 'help support faq' },
 ];
 
 /**
- * Legacy top bar kept for compatibility; the app shell now uses
- * Header.tsx. Same clear labels, colours and profile menu here so the
- * two never disagree if this is mounted again.
+ * Legacy top bar kept for compatibility; the app shell uses Sidebar +
+ * Header (desktop) and MobileDrawer + MobileBottomNav (phones).
+ * Labels match the restored sidebar so the two never disagree if
+ * this is mounted again.
  */
 export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
   const navigate = useNavigate();
@@ -181,19 +182,19 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
 
               <button type="button" role="menuitem" onClick={() => goTo('/billing')} className="pg-menu-item">
                 <CreditCard className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>Plan</span>
+                <span>Plan &amp; Billing</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/connect')} className="pg-menu-item">
                 <Camera className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>Instagram</span>
+                <span>Connect Instagram</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/analytics')} className="pg-menu-item">
                 <BarChart2 className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>Results</span>
+                <span>Analytics</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/contacts')} className="pg-menu-item">
                 <Users className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
-                <span>People</span>
+                <span>Contacts</span>
               </button>
               <button type="button" role="menuitem" onClick={() => goTo('/settings/profile')} className="pg-menu-item">
                 <User className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
