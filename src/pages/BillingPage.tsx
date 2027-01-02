@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, CreditCard, ExternalLink, AlertCircle, RefreshCw, ReceiptText } from 'lucide-react';
 import { cancelPendingCheckout, createPlanCheckout, getContactStats, getCustomerPortalUrl, getDashboardStats, getPlanStatus } from '../lib/api';
 import type { DashboardStats, PlanFeatureFlags, PlanStatus } from '../lib/types';
@@ -35,20 +35,20 @@ interface StatusBanner {
 type BillingCycle = 'monthly' | 'quarterly' | 'yearly';
 
 const BILLING_CYCLE_META: Record<BillingCycle, { label: string; multiplier: number; discount: number; periodLabel: string; billedEvery: string }> = {
-  monthly: { label: 'Monthly', multiplier: 1, discount: 0, periodLabel: '/mo', billedEvery: 'billed monthly' },
-  quarterly: { label: 'Quarterly', multiplier: 3, discount: 0.08, periodLabel: '/qtr', billedEvery: 'billed every 3 months' },
-  yearly: { label: 'Yearly', multiplier: 12, discount: 0.15, periodLabel: '/yr', billedEvery: 'billed annually' },
+  monthly: { label: 'Monthly', multiplier: 1, discount: 0, periodLabel: 'a month', billedEvery: 'billed every month' },
+  quarterly: { label: 'Quarterly', multiplier: 3, discount: 0.08, periodLabel: 'every 3 months', billedEvery: 'billed every 3 months' },
+  yearly: { label: 'Yearly', multiplier: 12, discount: 0.15, periodLabel: 'a year', billedEvery: 'billed once a year' },
 };
 
 const PLANS: PlanDef[] = [
   {
     id: 'free',
     name: 'Free',
-    description: 'Perfect for getting started',
+    description: 'Start here',
     monthlyPrice: 0,
-    highlight: { rules: '5 automation flows', dms: 'Unlimited DMs', contacts: '500 contacts/mo' },
+    highlight: { rules: '5 automations', dms: 'Unlimited DMs', contacts: '500 contacts' },
     features: [
-      'Basic analytics',
+      'Basic results',
       'Email support',
       'Small “© PinGuru” footer in DMs',
     ],
@@ -56,31 +56,31 @@ const PLANS: PlanDef[] = [
   {
     id: 'starter',
     name: 'Starter',
-    description: 'For growing creators & businesses',
+    description: 'For growing creators',
     monthlyPrice: 199,
-    highlight: { rules: '15 automation flows', dms: 'Unlimited DMs', contacts: 'Unlimited contacts' },
+    highlight: { rules: '15 automations', dms: 'Unlimited DMs', contacts: 'Unlimited contacts' },
     features: [
-      'Premium analytics',
+      'Detailed results',
       'No PinGuru footer in your DMs',
-      'Ask-to-follow before DM delivery',
-      'Collect emails in DM (lead capture)',
-      'Priority email support (faster queue)',
+      'Ask to follow first',
+      'Collect emails in DM',
+      'Faster email support',
     ],
     popular: true,
   },
   {
     id: 'pro',
     name: 'Pro',
-    description: 'For agencies & power users',
+    description: 'For busy creators and shops',
     monthlyPrice: 499,
-    highlight: { rules: 'Unlimited flows', dms: 'Unlimited DMs', contacts: 'Unlimited contacts' },
+    highlight: { rules: 'Unlimited automations', dms: 'Unlimited DMs', contacts: 'Unlimited contacts' },
     features: [
-      'Premium analytics',
-      '24/7 faster support response',
+      'Detailed results',
+      'Faster support, day and night',
       'No PinGuru footer in your DMs',
-      'Ask-to-follow before DM delivery',
-      'Collect emails in DM (lead capture)',
-      'Public comment replies + image DMs',
+      'Ask to follow first',
+      'Collect emails in DM',
+      'Public comment replies and image DMs',
     ],
   },
 ];
@@ -352,7 +352,7 @@ const BillingPage: React.FC = () => {
             name: 'PinGuru',
             description: `${plan.name} Plan (${billingCycle})`,
             prefill: { email: session.prefill_email },
-            theme: { color: '#7C3AED' },
+            theme: { color: '#1F3FE0' },
             handler: () => {
               setCheckoutOpen(false);
               setBanner({ kind: 'processing', message: 'Payment received. Activating your plan...' });
@@ -434,10 +434,10 @@ const BillingPage: React.FC = () => {
     const features = [...plan.features];
     const flags = planFlags?.byPlan[plan.id];
     if (flags?.multilingualMatching) {
-      features.push('Multilingual keywords (Hinglish + Telugu/Tamil/Kannada/Malayalam)');
+      features.push('Multilingual word matching (Hinglish + Telugu/Tamil/Kannada/Malayalam)');
     }
     if (flags?.whatsappHandoff) {
-      features.push('WhatsApp lead handoff');
+      features.push('WhatsApp handoff for leads');
     }
     return features;
   };
@@ -448,16 +448,18 @@ const BillingPage: React.FC = () => {
   const usageMeters: Array<{ label: string; used: number; limit: number | null; note: string }> = [];
   if (usageStats) {
     usageMeters.push({
-      label: 'Automation flows',
+      label: 'Automations',
       used: usageStats.active_rules,
       limit: ruleLimit,
-      note: ruleLimit === null ? 'Unlimited on your plan' : `${usageStats.active_rules} of ${ruleLimit} active`,
+      note: ruleLimit === null
+        ? 'Unlimited automations on your plan'
+        : `${usageStats.active_rules} of ${ruleLimit} automations used`,
     });
     usageMeters.push({
       label: 'DMs sent this month',
       used: usageStats.dms_sent_this_month,
       limit: usageStats.dm_limit ?? null,
-      note: usageStats.dm_limit ? `${usageStats.dms_sent_this_month} of ${usageStats.dm_limit}` : 'Unlimited DMs on every plan',
+      note: usageStats.dm_limit ? `${usageStats.dms_sent_this_month} of ${usageStats.dm_limit}` : 'Every plan sends unlimited DMs.',
     });
   }
   if (contactUsage) {
@@ -472,16 +474,11 @@ const BillingPage: React.FC = () => {
   return (
     <div className="billing-page">
       <div className="billing-header">
-        <div>
-          <h1 className="page-title billing-title">
-            <span className="billing-title-icon"><CreditCard size={20} aria-hidden="true" /></span>
-            Billing &amp; plans
-          </h1>
-          <p className="page-subtitle">
-            Simple pricing in rupees. Unlimited DMs on every plan — upgrade only
-            when you need more flows and growth features.
-          </p>
-        </div>
+        <h1 className="page-title billing-title">
+          {planStatus
+            ? `You are on ${planStatus.current_plan.charAt(0).toUpperCase()}${planStatus.current_plan.slice(1)}`
+            : 'Your plan'}
+        </h1>
       </div>
 
       {error && (
@@ -514,7 +511,7 @@ const BillingPage: React.FC = () => {
             className="ghost-btn billing-retry-btn"
             onClick={() => { setLoading(true); fetchStatus().then(() => setError('')).catch((err: unknown) => setError(sanitizeApiError(err))).finally(() => setLoading(false)); }}
           >
-            Retry
+            Try again
           </button>
         </div>
       )}
@@ -568,7 +565,17 @@ const BillingPage: React.FC = () => {
                     <span className="billing-meter-label">{meter.label}</span>
                     <span className="billing-meter-value">{meter.used.toLocaleString('en-IN')}</span>
                   </div>
-                  {pct !== null ? (
+                  {meter.label === 'Automations' && meter.limit !== null && meter.limit > 0 && meter.limit <= 20 ? (
+                    <div className="billing-segments" role="img" aria-label={meter.note}>
+                      {Array.from({ length: meter.limit }, (_, i) => (
+                        <span
+                          key={i}
+                          aria-hidden="true"
+                          className={`billing-segment ${i < Math.min(meter.used, meter.limit ?? 0) ? 'is-used' : ''}`}
+                        />
+                      ))}
+                    </div>
+                  ) : pct !== null ? (
                     <div
                       className="billing-meter-track"
                       role="progressbar"
@@ -579,11 +586,7 @@ const BillingPage: React.FC = () => {
                     >
                       <div className="billing-meter-fill" style={{ width: `${pct}%` }} />
                     </div>
-                  ) : (
-                    <div className="billing-meter-track is-unlimited" aria-hidden="true">
-                      <div className="billing-meter-fill" style={{ width: '100%' }} />
-                    </div>
-                  )}
+                  ) : null}
                   <p className="billing-meter-note">{meter.note}</p>
                 </div>
               );
@@ -652,14 +655,16 @@ const BillingPage: React.FC = () => {
         })}
       </div>
 
+      <p className="billing-unlimited">Every plan sends unlimited DMs.</p>
+
       <section className="glass billing-common-card" aria-label="Included in every plan">
         <h2 className="billing-section-title">Every plan includes</h2>
         <div className="billing-common-grid">
           {[
             'Replies inside Meta’s 24-hour messaging window',
             'Safe sending limits that protect your account',
-            'Instant comment & DM detection via Meta',
-            'Real-time analytics',
+            'Comments and DMs picked up instantly through Meta',
+            'Results that update as DMs go out',
           ].map((feature) => (
             <div key={feature} className="billing-common-item">
               <Check size={14} aria-hidden="true" />
@@ -678,6 +683,10 @@ const BillingPage: React.FC = () => {
               : <ExternalLink size={14} aria-hidden="true" />}
             Open billing portal
           </button>
+        </div>
+        <div className="billing-refund-links">
+          <Link to="/refund">Ask for a refund</Link>
+          <Link to="/refund-policy">Read the refund policy</Link>
         </div>
       </section>
 

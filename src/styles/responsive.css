@@ -9,7 +9,7 @@
   --pg-content-max: min(1120px, 100%);
   --pg-auth-max: min(460px, 100%);
   --pg-auth-wide-max: min(560px, 100%);
-  --pg-radius-fluid: clamp(16px, 2.5vw, 28px);
+  --pg-radius-fluid: clamp(22px, 2.5vw, 28px);
   --pg-safe-top: env(safe-area-inset-top, 0px);
   --pg-safe-right: env(safe-area-inset-right, 0px);
   --pg-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -67,7 +67,6 @@ canvas {
 
   .pg-topbar {
     padding: 12px 28px;
-    box-shadow: 0 4px 24px rgba(15, 10, 30, 0.04);
   }
 }
 
@@ -132,7 +131,7 @@ canvas {
 .pg-topbar-search {
   min-width: 0;
   width: 100%;
-  height: clamp(38px, 5vw, 42px);
+  min-height: 44px;
 }
 
 .pg-topbar-search input {
@@ -176,7 +175,7 @@ canvas {
 
 @media (max-width: 380px) {
   .pg-topbar-search input::placeholder {
-    font-size: 0.8rem;
+    font-size: 0.9375rem;
   }
 }
 
@@ -216,7 +215,7 @@ canvas {
 }
 
 .pg-auth-subtitle {
-  font-size: clamp(0.875rem, 2.8vw, 0.95rem);
+  font-size: clamp(0.9375rem, 2.8vw, 1rem);
 }
 
 .pg-auth-input input,
@@ -234,89 +233,17 @@ canvas {
   .pg-auth-ring {
     display: none !important;
   }
-
-  .pg-auth-orb-a,
-  .pg-auth-orb-b {
-    width: min(240px, 60vw);
-    height: min(240px, 60vw);
-    filter: blur(40px);
-    opacity: 0.6;
-  }
-
-  .pg-auth-orb-c {
-    width: min(150px, 40vw);
-    height: min(150px, 40vw);
-    filter: blur(32px);
-    opacity: 0.5;
-  }
-
-  .hero-orb-1,
-  .hero-orb-2 {
-    width: min(260px, 65vw);
-    height: min(260px, 65vw);
-    filter: blur(36px);
-    opacity: 0.5;
-  }
-
-  .hero-orb-3 {
-    width: min(180px, 45vw);
-    height: min(180px, 45vw);
-    filter: blur(32px);
-    opacity: 0.35;
-  }
-
-  .connect-v5-orb-a,
-  .connect-v5-orb-b,
-  .dashboard-v5-orb-a,
-  .dashboard-v5-orb-b,
-  .automation-v5-orb-a,
-  .automation-v5-orb-b,
-  .auth-showcase-orb-a,
-  .auth-showcase-orb-b {
-    width: min(160px, 45vw);
-    height: min(160px, 45vw);
-    filter: blur(28px);
-    opacity: 0.3;
-  }
 }
 
-@media (max-width: 480px) {
-  /* Hide decorative secondary orbs entirely on small phones */
-  .hero-orb-3,
-  .pg-auth-orb-c,
-  .connect-v5-orb-b,
-  .dashboard-v5-orb-b,
-  .automation-v5-orb-b,
-  .auth-showcase-orb-b {
-    display: none !important;
-  }
-
-  .hero-orb-1,
-  .hero-orb-2 {
-    width: min(180px, 50vw);
-    height: min(180px, 50vw);
-    filter: blur(28px);
-    opacity: 0.35;
-  }
-
-  .pg-auth-orb-a,
-  .pg-auth-orb-b {
-    width: min(160px, 45vw);
-    height: min(160px, 45vw);
-    filter: blur(26px);
-    opacity: 0.35;
-  }
-
-  .connect-v5-orb-a,
-  .dashboard-v5-orb-a,
-  .automation-v5-orb-a,
-  .auth-showcase-orb-a {
-    width: min(130px, 36vw);
-    height: min(130px, 36vw);
-    filter: blur(22px);
-    opacity: 0.22;
-  }
+.pg-auth-orb,
+.hero-orb-1, .hero-orb-2, .hero-orb-3,
+.connect-v5-orb-a, .connect-v5-orb-b,
+.dashboard-v5-orb-a, .dashboard-v5-orb-b,
+.automation-v5-orb-a, .automation-v5-orb-b,
+.auth-showcase-orb-a, .auth-showcase-orb-b {
+  display: none !important;
 }
+
 
 @media (max-width: 640px) {
   .pg-auth-shell,
@@ -650,16 +577,18 @@ table {
    Appended last so these win over earlier section styles.
    ============================================================ */
 
-/* Contrast: muted text must pass 4.5:1 on its background in both themes. */
-:root { --color-muted: #9AA3C7; --text-muted: #9AA3C7; }
-[data-theme="light"], .light { --color-muted: #565E85; --text-muted: #565E85; }
+/* Contrast: muted text is ink-soft, which passes 4.5:1 on white and tints. */
+:root, [data-theme="light"], [data-theme="dark"], .light, .dark {
+  --color-muted: var(--ink-soft); --text-muted: var(--ink-soft);
+}
 
 /* Cookie banner: below modal (z-50) and toast, above page content;
    on mobile it sits above the bottom nav instead of covering it. */
 .pg-cookie-banner { z-index: 40 !important; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .pg-cookie-btn { min-height: 44px; }
-@media (max-width: 767px) {
-  .pg-cookie-banner { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; }
+@media (max-width: 1023px) {
+  /* Clear the phone bottom bar (64px + safe area) plus a gap. */
+  .pg-cookie-banner { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); left: 12px; right: 12px; }
   .pg-cookie-actions { flex-wrap: wrap; }
   .pg-cookie-btn { flex: 1 1 auto; }
 }
@@ -693,11 +622,11 @@ html { scroll-padding-top: 88px; }
 }
 .auth-verify-email { overflow-wrap: anywhere; }
 
-/* Reveal-on-scroll can never leave content invisible: if the observer
-   never fires (JS hiccup, reduced motion, print), CSS reveals anyway. */
-.reveal-item { animation: pgRevealFallback 0.01s linear 1.6s forwards; }
-.reveal-item.revealed { animation: none; }
-@keyframes pgRevealFallback { to { opacity: 1; transform: translateY(0); } }
+/* No scroll-triggered fade-ins: reveal items are always in final state. */
+.reveal-item, .reveal-item.revealed {
+  opacity: 1 !important; transform: none !important;
+  animation: none !important; transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .reveal-item { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
 }
@@ -715,16 +644,16 @@ html { scroll-padding-top: 88px; }
 }
 
 /* Blog: featured post collapses, grid fits 360px, search readable in
-   both themes, CTA text visible on the light gradient. */
+   search readable, CTA text visible on the ink band. */
 .blog-featured { grid-template-columns: 1fr 1fr; }
 @media (max-width: 720px) {
   .blog-featured { grid-template-columns: 1fr !important; }
   .blog-featured-body { padding: 24px 20px !important; }
   .blog-posts-grid { grid-template-columns: 1fr !important; }
 }
-.blog-search-input { background: var(--color-card, #121218) !important; color: var(--color-text) !important; }
-.blog-cta-strip { background: linear-gradient(145deg, #1E1B4B 0%, #312E81 55%, #4C1D95 100%) !important; }
-.blog-cta-strip p { color: rgba(255,255,255,0.82) !important; }
+.blog-search-input { background: var(--white) !important; color: var(--ink) !important; border-color: var(--control) !important; }
+.blog-cta-strip { background: var(--ink) !important; }
+.blog-cta-strip p { color: var(--blue-tint) !important; }
 
 /* Rule builder: DM-button title/URL and guide grids collapse on phones. */
 @media (max-width: 560px) {
@@ -747,7 +676,7 @@ html { scroll-padding-top: 88px; }
 .pg-wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
 
 /* Footer / nav tap targets. */
-.landing-footer a, .mobile-nav-link { min-height: 40px; display: inline-flex; align-items: center; }
+.landing-footer a, .mobile-nav-link { min-height: 44px; display: inline-flex; align-items: center; }
 .footer-newsletter-btn { min-width: 44px; min-height: 44px; }
 
 /* Legal/support long URLs wrap. */
@@ -758,13 +687,13 @@ html { scroll-padding-top: 88px; }
   .pg-kpi-card { padding: 16px !important; }
 }
 
-[data-theme="light"] .plan-description,
-[data-theme="light"] .plan-price-period,
-[data-theme="light"] .billing-v6-info-copy .eyebrow,
-[data-theme="light"] .billing-v6-info-copy .meta,
-[data-theme="light"] .billing-v6-cycle-switch button,
-[data-theme="light"] .billing-v6-price-note,
-[data-theme="light"] .billing-v6-highlight-item { color: #565E85; }
+.plan-description,
+.plan-price-period,
+.billing-v6-info-copy .eyebrow,
+.billing-v6-info-copy .meta,
+.billing-v6-cycle-switch button,
+.billing-v6-price-note,
+.billing-v6-highlight-item { color: var(--ink-soft); }
 .wizard-switch { min-width: 52px !important; min-height: 44px !important; }
 
 @media (max-width: 560px) {
@@ -775,17 +704,25 @@ html { scroll-padding-top: 88px; }
 .zoom-in-95, .slide-in-from-bottom-2 { animation: pgAnimateIn 0.2s ease-out both; }
 
 /* ============================================================
-   Glass-neon redesign (Agent A) — responsive helpers
+   Clear redesign (stage A) — responsive helpers
    ============================================================ */
-/* Floating pill mobile nav: safe-area aware, never flush to edge. */
+/* Phone bottom bar: flush to the edge, flat white, safe-area aware.
+   The inner nav adds the bottom safe-area padding. */
 .pg-mobile-nav {
-  left: max(10px, env(safe-area-inset-left, 0px));
-  right: max(10px, env(safe-area-inset-right, 0px));
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--white);
+  border-top: 1px solid var(--line);
 }
-/* App content clears the floating nav on mobile. */
+.pg-mobile-nav-inner {
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* App content clears the bottom bar on phones. */
 @media (max-width: 1023px) {
-  .pg-app-scroll { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+  .pg-app-scroll { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 /* Horizontal chip rows scroll instead of wrapping/overflowing. */
 .chip-row {
@@ -796,7 +733,7 @@ html { scroll-padding-top: 88px; }
 .chip-row > * { flex-shrink: 0; }
 @media (max-width: 480px) {
   .page-shell { padding: 20px 16px 32px; }
-  .section-card, .stat-card { border-radius: 20px; }
+  .section-card, .stat-card { border-radius: 24px; }
   .empty-state { padding: 28px 16px; }
   .neon-btn, .ghost-btn { padding-inline: 18px; }
 }

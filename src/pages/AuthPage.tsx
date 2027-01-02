@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -10,8 +11,6 @@ import {
   EyeOff,
   Briefcase,
   AlertCircle,
-  MessageCircle,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import { loginUser, registerUser } from '../lib/api';
@@ -149,78 +148,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
   );
 
   return (
-    <div className="pgc-auth pgc-page">
-      {/* Showcase side (desktop): animated example of a comment → DM */}
-      <section className="pgc-auth-showcase" aria-label="How PinGuru works">
-        <Link to="/" className="pgc-brand">
-          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
-          <span>PinGuru</span>
-        </Link>
-
-        <div className="glass pgc-showcase-panel">
-          <h2 className="pgc-showcase-title">
-            Comments in.{' '}
-            <span className="gradient-text">DMs out.</span>
-            <br />
-            Automatically.
-          </h2>
-          <p className="pgc-showcase-copy" style={{ marginTop: 14 }}>
-            Someone comments a keyword — the word you choose, like “LINK” — and
-            PinGuru instantly sends them a DM with your link, price list or offer.
-            No manual replying, even while you sleep.
-          </p>
-        </div>
-
-        <div className="pgc-demo glass-strong" aria-label="Example of an automatic DM">
-          <div className="pgc-demo-head">
-            <span>See how it works</span>
-            <span className="chip">Example</span>
-          </div>
-          <div className="pgc-bubble pgc-bubble-in pgc-demo-step pgc-demo-step-1">
-            LINK please 🙏
-            <span className="pgc-bubble-meta">Comment on your reel</span>
-          </div>
-          <div className="pgc-demo-note pgc-demo-step pgc-demo-step-2">
-            <Zap size={16} aria-hidden="true" />
-            <span>PinGuru spots the keyword “LINK”</span>
-          </div>
-          <div className="pgc-bubble pgc-bubble-out pgc-demo-step pgc-demo-step-3">
-            Hi! Here is the link you asked for 👇
-            <span className="pgc-bubble-meta">Sent automatically as a DM</span>
-          </div>
-          <div className="pgc-demo-note pgc-demo-step pgc-demo-step-4">
-            <MessageCircle size={16} aria-hidden="true" />
-            <span>Works with Hinglish and Telugu, Tamil, Kannada &amp; Malayalam keywords too</span>
-          </div>
-        </div>
-
-        <div className="pgc-feature-row">
-          <span className="chip">Comment → DM</span>
-          <span className="chip">Ask to follow first</span>
-          <span className="chip">WhatsApp handoff</span>
-        </div>
-      </section>
-
-      {/* Compact header on mobile — form comes first */}
-      <div className="pgc-auth-mobilehead glass">
-        <Link to="/" className="pgc-brand">
-          <span className="pgc-brand-mark" aria-hidden="true">PG</span>
-          <span>PinGuru</span>
-        </Link>
-        <p className="pgc-showcase-copy" style={{ fontSize: '0.9375rem' }}>
-          Comments in. <span className="gradient-text">DMs out.</span> Automatically.
-        </p>
-      </div>
-
+    <div className="pgc-auth pgc-page pgc-auth-neu">
       {/* Form side */}
       <section className="pgc-auth-formwrap">
-        <div className="pgc-auth-card glass">
+        <div className="pgc-auth-card pgc-neu-card">
+          <Link to="/" className="pgc-neu-brand"><PinGuruMark size={36} /> PinGuru</Link>
           <h1 className="pgc-auth-heading">
             {mode === 'login' ? 'Welcome back' : 'Create your account'}
           </h1>
           <p className="pgc-auth-sub">
             {mode === 'login'
-              ? 'Sign in to see your flows, DMs and results.'
+              ? 'Your comments are waiting for a reply.'
               : 'Set up automatic Instagram DMs in a few minutes. No card needed to start.'}
           </p>
 
@@ -321,7 +259,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                   </>
                 ) : (
                   <>
-                    <span>Sign in to dashboard</span>
+                    <span>Log in</span>
                     <ArrowRight size={18} aria-hidden="true" />
                   </>
                 )}
@@ -446,6 +384,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
               </button>
             </form>
           )}
+
+          <p className="pgc-neu-footer">
+            {mode === 'login' ? (
+              <>New here?{' '}
+                <button type="button" className="pgc-neu-footer-link" onClick={() => { setMode('register'); setErrorMsg(null); }}>
+                  Create a free account
+                </button>
+              </>
+            ) : (
+              <>Already have an account?{' '}
+                <button type="button" className="pgc-neu-footer-link" onClick={() => { setMode('login'); setErrorMsg(null); }}>
+                  Log in
+                </button>
+              </>
+            )}
+          </p>
 
           <p className="pgc-trust">
             <ShieldCheck size={17} aria-hidden="true" />

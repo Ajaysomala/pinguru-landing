@@ -19,13 +19,13 @@ export const CookieBanner: React.FC = () => {
   if (!visible) return null;
 
   return (
-    <div className="pg-cookie-banner animate-fade-up" role="region" aria-label="Cookie consent">
-      <div className="pg-cookie-banner-inner glass-strong">
+    <div className="pg-cookie-banner animate-fade-in" role="region" aria-label="Cookie consent">
+      <div className="pg-cookie-banner-inner">
         <div>
           <p className="pg-cookie-title">We use cookies</p>
           <p className="pg-cookie-copy">
             Essential cookies keep you signed in securely. Analytics cookies help us improve PinGuru.
-            See our <Link to="/cookies">Cookie Policy</Link> and <Link to="/privacy">Privacy Policy</Link>.
+            See our <Link to="/cookies">cookie policy</Link> and <Link to="/privacy">privacy policy</Link>.
           </p>
         </div>
         <div className="pg-cookie-actions">

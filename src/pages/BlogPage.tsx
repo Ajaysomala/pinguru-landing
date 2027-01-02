@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PinGuruMark from '../components/PinGuruMark';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowRight, Clock, Search, BookOpen, Tag, ChevronRight,
@@ -6,9 +7,9 @@ import {
 } from 'lucide-react';
 import { SEO, SITE_NAME, SITE_URL } from '../components/SEO';
 import { BuiltByCard } from '../components/BuiltByCard';
-import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { SOCIAL_LINKS } from '../lib/links';
 import '../styles/landing.css';
+import '../styles/support.css';
 
 const CATEGORIES = ['All', 'Tutorial', 'Strategy', 'Compliance', 'Case Study', 'Product'];
 
@@ -187,7 +188,7 @@ const BlogNav: React.FC = () => {
     <nav className="landing-nav" aria-label="Main">
       <div className="landing-nav-inner glass lp-nav-glass">
         <Link to="/" className="landing-nav-logo" aria-label="PinGuru home">
-          <span className="landing-nav-logo-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={38} />
           <span className="landing-nav-logo-text">PinGuru</span>
         </Link>
         <div className="landing-nav-links">
@@ -196,7 +197,6 @@ const BlogNav: React.FC = () => {
           <Link to="/support" className="landing-nav-link">Support</Link>
         </div>
         <div className="landing-nav-ctas">
-          <ThemeToggle />
           <Link to="/login" className="landing-nav-link">Log in</Link>
           <Link to="/register" className="neon-btn lp-btn-primary lp-btn-sm">
             Get started free <ArrowRight size={14} aria-hidden="true" />
@@ -218,7 +218,6 @@ const BlogNav: React.FC = () => {
         <Link to="/blog" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Blog</Link>
         <Link to="/support" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Support</Link>
         <div className="mobile-nav-divider" />
-        <div className="lp-mobile-theme"><span>Theme</span><ThemeToggle /></div>
         <Link to="/login" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Log in</Link>
         <Link to="/register" className="neon-btn lp-btn-primary lp-btn-block" onClick={() => setMenuOpen(false)}>
           Get started free
@@ -281,7 +280,7 @@ const BlogPage: React.FC = () => {
   if (slug) {
     if (!articlePost) {
       return (
-        <div className="landing-page lp blog-detail-page">
+        <div className="landing-page lp blog-detail-page blog-clear">
           <BlogNav />
           <SEO title="Article not found · PinGuru" description="This PinGuru blog article could not be found." path={`/blog/${slug}`} noindex />
           <main className="blog-detail-hero">
@@ -300,7 +299,7 @@ const BlogPage: React.FC = () => {
     }
 
     return (
-      <div className="landing-page lp blog-detail-page">
+      <div className="landing-page lp blog-detail-page blog-clear">
         <BlogNav />
         <SEO
           title={`${articlePost.title} · PinGuru Blog`}
@@ -340,7 +339,7 @@ const BlogPage: React.FC = () => {
           </article>
           <div className="glass lp-card blog-detail-cta">
             <div>
-              <h2>Ready to turn this into a live workflow?</h2>
+              <h2>Ready to turn this into a live automation?</h2>
               <p>Start with a free PinGuru account and launch your first Instagram DM automation within Meta’s rules.</p>
             </div>
             <Link to="/register" className="neon-btn lp-btn-primary">
@@ -355,15 +354,14 @@ const BlogPage: React.FC = () => {
   }
 
   return (
-    <div className="landing-page lp">
+    <div className="landing-page lp blog-clear">
       <BlogNav />
       <header className="blog-hero">
         <div className="page-shell lp-shell">
-          <p className="lp-eyebrow"><BookOpen size={13} aria-hidden="true" /> PinGuru Blog</p>
-          <h1 className="lp-section-title">Tips, guides &amp; <span className="gradient-text lp-gradient">strategies</span></h1>
+          <p className="lp-eyebrow"><BookOpen size={13} aria-hidden="true" /> PinGuru blog</p>
+          <h1 className="lp-section-title">Tips and guides</h1>
           <p className="lp-section-desc">
-            Learn how to grow your Instagram business with smart DM automation —
-            in plain language, for Indian creators and brands.
+Grow with DM automation, in plain language.
           </p>
         </div>
       </header>

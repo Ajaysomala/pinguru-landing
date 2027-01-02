@@ -54,25 +54,24 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`pg-modal-sheet relative z-10 w-full ${maxWidth} max-h-[92dvh] sm:max-h-[90vh] flex flex-col animate-scale-in rounded-t-[28px] sm:rounded-[24px] outline-none overflow-hidden`}
+        className={`pg-modal-sheet relative z-10 w-full ${maxWidth} max-h-[92dvh] sm:max-h-[90vh] flex flex-col animate-fade-in rounded-t-[28px] sm:rounded-[28px] outline-none overflow-hidden`}
       >
-        <div className="h-[3px] shrink-0 bg-gradient-to-r from-violet-600 via-pink-500 to-cyan-400" aria-hidden="true" />
-        <div className="mx-auto mt-2 mb-1 h-1 w-10 rounded-full bg-[var(--glass-border)] sm:hidden" aria-hidden="true" />
+        <div className="mx-auto mt-2.5 mb-1 h-1 w-10 rounded-full bg-[var(--line)] sm:hidden" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-0 flex-shrink-0">
-          <h2 id={titleId} className="font-display font-extrabold tracking-tight text-lg text-[var(--text-1)] min-w-0">
+          <h2 id={titleId} className="font-display font-extrabold tracking-tight text-xl text-[var(--ink)] min-w-0">
             {title}
           </h2>
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-bg)] text-[var(--text-2)] hover:text-[var(--text-1)] hover:border-violet-400/60 transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[14px] bg-[var(--grey-tint)] text-[var(--ink-soft)] hover:text-[var(--ink)] hover:bg-[var(--blue-tint)] transition-colors cursor-pointer shrink-0"
           >
-            <X size={18} />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <div className="px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1 text-[var(--text-1)]">{children}</div>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1 text-[var(--ink)]">{children}</div>
         {footer && (
-          <div className="px-5 sm:px-6 py-4 border-t border-[var(--glass-border)] flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 flex-shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="px-5 sm:px-6 py-4 border-t border-[var(--line)] flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 flex-shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {footer}
           </div>
         )}

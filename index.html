@@ -9,9 +9,8 @@
     />
     <meta name="robots" content="index,follow,noarchive" />
     <meta name="googlebot" content="index,follow,noimageindex" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#05060F" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F5FF" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="color-scheme" content="light" />
     <meta name="application-name" content="PinGuru" />
     <link rel="canonical" href="https://pinguru.me/" />
     <meta property="og:site_name" content="PinGuru" />
@@ -26,33 +25,37 @@
     <meta name="twitter:title" content="PinGuru – Instagram DM Automation & Growth Suite" />
     <meta name="twitter:description" content="Professional Instagram DM automation, keyword auto-replies, story mentions, analytics, and notification center for creators and brands." />
     <meta name="twitter:image" content="https://pinguru.me/og-image.png" />
+    <!-- Only favicon.svg is in public/ right now. The raster set
+         (favicon.ico, favicon-48.png, favicon-96.png,
+         apple-touch-icon.png, icon-192.png, icon-512.png) still needs
+         uploading to public/ — the GitHub push tool is text-only.
+         Re-add those <link> tags and manifest PNG entries once the
+         files exist; until then referencing them only causes 404s. -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
-    <link rel="mask-icon" href="/favicon.svg" color="#7C3AED" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>PinGuru – Instagram DM Automation & Growth Suite</title>
 
     <link rel="preconnect" href="https://api.pinguru.me" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
 
     <script>
-      // Pre-paint theme: resolve before first paint so there is no
-      // light-flash for dark users (default theme is dark).
+      // Pre-paint theme: PinGuru is light only. Force light before first
+      // paint, including for people with "dark" saved from the old design.
       (function () {
-        var theme = 'dark';
         try {
-          var saved = localStorage.getItem('pinguru_theme');
-          if (saved === 'dark' || saved === 'light') theme = saved;
-        } catch (e) { /* blocked storage: keep default */ }
+          localStorage.setItem('pinguru_theme', 'light');
+        } catch (e) { /* blocked storage: the attributes below still force light */ }
         var root = document.documentElement;
-        root.setAttribute('data-theme', theme);
-        root.classList.add(theme);
-        root.style.colorScheme = theme;
-        root.style.backgroundColor = theme === 'dark' ? '#05060F' : '#F4F5FF';
+        root.setAttribute('data-theme', 'light');
+        root.classList.remove('dark');
+        root.classList.add('light');
+        root.style.colorScheme = 'light';
+        root.style.backgroundColor = '#FFFFFF';
       })();
     </script>
     <script>
@@ -74,6 +77,7 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "url": "https://pinguru.me/",
+      "logo": "https://pinguru.me/favicon.svg",
       "description": "Instagram DM automation and growth suite for creators and brands, with Hinglish keyword matching.",
       "creator": { "@id": "https://ajaysomala.github.io/#person" },
       "offers": {
@@ -110,7 +114,7 @@
     }
     </script>
   </head>
-  <body class="antialiased selection:bg-pink-500/30">
+  <body class="antialiased selection:bg-[#B9C7FF]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

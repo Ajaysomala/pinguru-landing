@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Zap, Camera, BarChart2, CreditCard, Settings, LogOut, X, LifeBuoy, Users } from 'lucide-react';
+import { LayoutDashboard, Zap, Share2, BarChart3, CreditCard, Settings, LogOut, X, LifeBuoy, Users, User as UserIcon, FlaskConical } from 'lucide-react';
 import { logout } from '../../lib/api';
 import { getInitial, getDisplayName, toTitleCase } from '../../lib/utils';
 import type { User } from '../../lib/types';
@@ -12,15 +12,16 @@ interface MobileDrawerProps {
   user: User | null;
 }
 
+/* Same options and order as the desktop sidebar. */
 const navItems = [
-  { label: 'Dashboard',  href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Automations', href: '/rules',      icon: Zap },
-  { label: 'Connect Instagram',  href: '/connect',    icon: Camera },
-  { label: 'Contacts',   href: '/contacts',   icon: Users },
-  { label: 'Analytics',  href: '/analytics',  icon: BarChart2 },
-  { label: 'Plan & Billing',    href: '/billing',    icon: CreditCard },
-  { label: 'Settings',   href: '/settings',   icon: Settings },
-  { label: 'Support',    href: '/support',    icon: LifeBuoy },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Automations', href: '/rules', icon: Zap },
+  { label: 'Connect Instagram', href: '/connect', icon: Share2 },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { label: 'Contacts', href: '/contacts', icon: Users },
+  { label: 'Plan & Billing', href: '/billing', icon: CreditCard },
+  { label: 'Settings', href: '/settings', icon: Settings },
+  { label: 'Support', href: '/support', icon: LifeBuoy },
 ];
 
 export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user }) => {
@@ -51,9 +52,9 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user 
         aria-modal="true"
       >
         <div className="sidebar-mobile-head">
-          <BrandLogo to="/dashboard" size="md" onDark onClick={onClose} />
+          <BrandLogo to="/dashboard" size="md" onClick={onClose} />
           <button type="button" onClick={onClose} className="sidebar-mobile-close" aria-label="Close navigation">
-            <X size={18} />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -66,23 +67,41 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ open, onClose, user 
               onClick={onClose}
               className={({ isActive }) => `sidebar-nav-item ${isActive ? 'active' : ''}`}
             >
-              <Icon size={18} />
+              <Icon size={20} aria-hidden="true" />
               {label}
             </NavLink>
           ))}
         </nav>
 
         <div className="sidebar-footer">
+          {__PG_NON_PRODUCTION_BUILD__ && (
+            <NavLink
+              to="/sandbox-tools"
+              onClick={onClose}
+              className={({ isActive }) => `sidebar-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <FlaskConical size={20} aria-hidden="true" />
+              Sandbox tools
+            </NavLink>
+          )}
+          <NavLink
+            to="/settings/profile"
+            onClick={onClose}
+            className={({ isActive }) => `sidebar-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <UserIcon size={20} aria-hidden="true" />
+            Profile
+          </NavLink>
           <div className="sidebar-user sidebar-user-mobile">
-            <div className="sidebar-avatar">{initial}</div>
+            <div className="sidebar-avatar" aria-hidden="true">{initial}</div>
             <div className="sidebar-user-info">
               <p className="sidebar-user-name">{displayName}</p>
-              <p className="sidebar-user-plan"><span className="chip chip-active !min-h-[26px] !px-2.5 !text-[11px]">{plan} plan</span></p>
+              <p className="sidebar-user-plan"><span className="pg-plan-chip">{plan} plan</span></p>
             </div>
           </div>
-          <button type="button" onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }} className="sidebar-nav-item !text-rose-600 dark:!text-rose-300" aria-label="Sign out">
-            <LogOut size={16} />
-            Sign out
+          <button type="button" onClick={() => { void logout().catch(() => window.alert('Log out failed. Please check your connection and try again.')); }} className="sidebar-nav-item !text-[var(--error)]" aria-label="Log out">
+            <LogOut size={20} aria-hidden="true" />
+            Log out
           </button>
         </div>
       </aside>

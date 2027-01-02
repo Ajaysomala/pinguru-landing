@@ -1,21 +1,22 @@
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Zap,
   Share2,
   Users,
   BarChart3,
-  LifeBuoy
+  LifeBuoy,
 } from 'lucide-react';
 
+/**
+ * Phone bottom bar (restored tabs, clear flat light theme): Home,
+ * Rules, Connect, Contacts, Stats, Support. Plan & Billing, Settings,
+ * Profile and Log out stay reachable from the drawer (menu button)
+ * and the profile menu. Safe-area padding lives in responsive.css
+ * (.pg-mobile-nav-inner).
+ */
 export const MobileBottomNav: React.FC = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  // Contacts and Support must be reachable on mobile (audit: they were in
-  // neither this nav nor the avatar menu). Settings/Billing stay in the
-  // avatar menu.
   const tabs = [
     { label: 'Home', path: '/dashboard', icon: LayoutDashboard },
     { label: 'Rules', path: '/rules', icon: Zap },
@@ -29,28 +30,31 @@ export const MobileBottomNav: React.FC = () => {
     <div className="pg-mobile-nav fixed z-40 lg:hidden">
       <nav
         aria-label="Primary"
-        className="glass-strong !rounded-full grid grid-cols-6 items-stretch px-1.5 py-1.5"
+        className="pg-mobile-nav-inner grid grid-cols-6 items-stretch px-2 pt-2"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive = location.pathname === tab.path || (tab.path === '/rules' && location.pathname.startsWith('/rules'));
           return (
-            <button
+            <NavLink
               key={tab.path}
-              type="button"
-              aria-current={isActive ? 'page' : undefined}
-              onClick={() => navigate(tab.path)}
-              className={`flex flex-col items-center justify-center min-h-[54px] min-w-[44px] py-1 rounded-full transition-all active:scale-95 relative select-none cursor-pointer ${
-                isActive
-                  ? 'bg-gradient-to-br from-violet-600/90 via-pink-500/85 to-cyan-500/85 text-white shadow-[0_8px_24px_rgba(124,58,237,0.45)]'
-                  : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-              }`}
+              to={tab.path}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 min-h-[56px] min-w-[44px] px-1 py-1.5 rounded-[14px] select-none ${
+                  isActive
+                    ? 'bg-[var(--blue-tint)] text-[var(--blue-dark)]'
+                    : 'text-[var(--ink-soft)]'
+                }`
+              }
             >
-              <Icon className={`w-5 h-5 transition-transform duration-200 ${isActive ? 'scale-110' : ''}`} aria-hidden="true" />
-              <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? 'font-extrabold text-white' : 'font-semibold'}`}>
-                {tab.label}
-              </span>
-            </button>
+              {({ isActive }) => (
+                <>
+                  <Icon className="w-[22px] h-[22px]" aria-hidden="true" />
+                  <span className={`text-[13px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>
+                    {tab.label}
+                  </span>
+                </>
+              )}
+            </NavLink>
           );
         })}
       </nav>

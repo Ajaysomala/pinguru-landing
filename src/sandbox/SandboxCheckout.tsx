@@ -24,10 +24,11 @@ function formatExpiry(value: string): string {
 }
 
 /**
- * Mock sandbox checkout. Only loaded in non-production builds and only
- * opened when the backend checkout response says provider is the sandbox
- * mock. No real payment is taken; the backend runs the real billing
- * webhook handler so plan activation behaves like production.
+ * Test checkout. Only loaded in non-production builds and only opened
+ * when the backend checkout response says the provider is the sandbox
+ * mock. No real payment is taken and no card details are stored; the
+ * backend runs the real billing webhook handler, so plan activation
+ * behaves exactly like production.
  */
 const SandboxCheckout: React.FC<SandboxCheckoutProps> = ({
   open,
@@ -55,6 +56,10 @@ const SandboxCheckout: React.FC<SandboxCheckoutProps> = ({
   const handlePay = async (event: React.FormEvent) => {
     event.preventDefault();
     if (paying) return;
+    if (cardNumber.replace(/\D/g, '').length < 16 || expiry.length < 5 || cvv.length < 3) {
+      setError('Fill in the full card number, expiry and CVV — or use “Fill test card” above.');
+      return;
+    }
     setPaying(true);
     setError('');
     try {
@@ -70,10 +75,10 @@ const SandboxCheckout: React.FC<SandboxCheckoutProps> = ({
       const status = (err as { status?: number })?.status;
       setError(
         status === 402
-          ? 'Card declined. In sandbox, only the test card works — use the “Fill test card” button.'
+          ? 'That card was declined. In this test environment only the test card works — use “Fill test card”, then pay again. Your plan has not changed.'
           : err instanceof Error
-            ? err.message
-            : 'Sandbox payment failed. Please try again.',
+            ? `${err.message} Your plan has not changed — check the backend is in sandbox mode, then try again.`
+            : 'Test payment failed. Your plan has not changed — please try again.',
       );
     } finally {
       setPaying(false);
@@ -81,25 +86,32 @@ const SandboxCheckout: React.FC<SandboxCheckoutProps> = ({
   };
 
   return (
-    <Modal open={open} onClose={paying ? () => {} : onClose} title="Sandbox checkout">
+    <Modal open={open} onClose={paying ? () => {} : onClose} title="Test checkout">
       <form onSubmit={handlePay} noValidate>
         <div className="pg-sandbox-card" style={{ marginTop: 0 }}>
           <h3>
-            <FlaskConical size={15} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: 6 }} />
+            <FlaskConical size={16} aria-hidden="true" />
             No real payment
           </h3>
           <p>
-            This is a test checkout for the <strong>{planName}</strong> plan ({billingCycle}).
-            Paying activates the plan through the real billing flow, but no money moves
-            and no card details are stored.
+            This checkout only exists in development and staging. Paying activates
+            the plan through the real billing flow, but no money moves and no
+            card details are stored.
           </p>
+          <dl className="pg-sandbox-summary">
+            <div><dt>Plan</dt><dd>{planName}</dd></div>
+            <div><dt>Billing cycle</dt><dd>{billingCycle}</dd></div>
+            <div><dt>Amount charged</dt><dd>None — test only</dd></div>
+          </dl>
           <div className="pg-sandbox-actions">
             <button type="button" className="ghost-btn" onClick={fillTestCard} disabled={paying}>
-              <CreditCard size={14} aria-hidden="true" /> Fill test card
+              <CreditCard size={16} aria-hidden="true" /> Fill test card
             </button>
           </div>
-          <p style={{ marginTop: 8, fontSize: '0.8125rem' }}>
-            Test card {TEST_CARD.number} · expiry {TEST_CARD.expiry} · CVV {TEST_CARD.cvv}
+          <p style={{ marginTop: 10 }}>
+            Test card <strong>{TEST_CARD.number}</strong> · expiry{' '}
+            <strong>{TEST_CARD.expiry}</strong> · CVV <strong>{TEST_CARD.cvv}</strong>.
+            Any other card declines, which is also worth testing.
           </p>
         </div>
 
@@ -157,18 +169,21 @@ const SandboxCheckout: React.FC<SandboxCheckoutProps> = ({
         </div>
 
         {error && (
-          <div className="pg-sandbox-result is-error" role="alert">{error}</div>
+          <div className="pg-sandbox-result is-error" role="alert">
+            <span className="pg-sandbox-result-title">Payment did not go through</span>
+            <p className="pg-sandbox-result-next">{error}</p>
+          </div>
         )}
 
-        <div className="pg-sandbox-actions" style={{ marginTop: 18 }}>
-          <button type="submit" className="neon-btn" disabled={paying}>
-            {paying
-              ? <RefreshCw size={15} className="animate-spin" aria-hidden="true" />
-              : <CreditCard size={15} aria-hidden="true" />}
-            {paying ? 'Paying…' : `Pay & activate ${planName}`}
-          </button>
+        <div className="pg-sandbox-checkout-actions">
           <button type="button" className="ghost-btn" onClick={onClose} disabled={paying}>
             Cancel
+          </button>
+          <button type="submit" className="neon-btn" disabled={paying}>
+            {paying
+              ? <RefreshCw size={16} className="animate-spin" aria-hidden="true" />
+              : <CreditCard size={16} aria-hidden="true" />}
+            {paying ? 'Paying…' : `Pay with test card and activate ${planName}`}
           </button>
         </div>
       </form>

@@ -7,6 +7,9 @@ const API = (
   || (import.meta.env.PROD ? 'https://api.pinguru.me' : '/api')
 ).replace(/\/$/, '');
 
+/** API base this build talks to (shown in non-production testing UI). */
+export const API_BASE_URL = API;
+
 type BackendRule = {
   _id?: string;
   id?: string;
@@ -241,8 +244,14 @@ export function refreshCsrfToken(): Promise<string> {
 export const UNAUTHORIZED_EVENT = 'pg:unauthorized';
 const REQUEST_TIMEOUT_MS = 10000;
 const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-otp', '/auth/forgot-password', '/auth/csrf', '/auth/me', '/auth/logout'];
-// Mirrors the backend's pre-auth + logout CSRF exemptions.
-const CSRF_EXEMPT_PATHS = ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-otp', '/auth/forgot-password', '/auth/google/callback', '/auth/logout', '/sandbox/test-login'];
+// Mirrors the backend's pre-auth + logout CSRF exemptions. The testing
+// test-login path is added only in non-production builds (build-time
+// literal), so no testing endpoint string ships in production bundles.
+const CSRF_EXEMPT_PATHS = [
+  '/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-otp',
+  '/auth/forgot-password', '/auth/google/callback', '/auth/logout',
+  ...(__PG_NON_PRODUCTION_BUILD__ ? ['/sandbox/test-login'] : []),
+];
 let unauthorizedDispatchedAt = 0;
 
 function timeoutSignal(callerSignal?: AbortSignal | null): AbortSignal {

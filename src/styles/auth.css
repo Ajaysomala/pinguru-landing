@@ -599,3 +599,89 @@
     border-radius: 24px;
   }
 }
+
+/* ---------- Soft Neumorphic auth (Login / Create account only) ----------
+   Scoped under .pgc-auth-neu so Verify/Forgot/Onboarding and the rest
+   of the glass-neon app are untouched. */
+.pgc-auth-neu {
+  --neu-bg: #E9EAF4;
+  --neu-ink: #22233F;
+  --neu-ink2: #474B6E;
+  --neu-violet: #5430E0;
+  --neu-violet-dark: #4323C4;
+  --neu-danger: #B3261E;
+  grid-template-columns: 1fr;
+  background: var(--neu-bg);
+  color: var(--neu-ink);
+  position: relative;
+  z-index: 1;
+}
+.pgc-auth-neu .pgc-auth-formwrap { padding: clamp(16px, 4vw, 48px) 16px calc(24px + env(safe-area-inset-bottom)); }
+.pgc-neu-card {
+  background: var(--neu-bg);
+  border: 0;
+  border-radius: 32px;
+  box-shadow: 12px 12px 28px rgba(163, 168, 205, 0.55), -12px -12px 28px rgba(255, 255, 255, 0.95);
+  color: var(--neu-ink);
+}
+.pgc-neu-brand {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px;
+  font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em;
+  color: var(--neu-ink); text-decoration: none; margin-bottom: 10px;
+}
+.pgc-auth-neu .pgc-auth-heading { color: var(--neu-ink); font-size: 1.75rem; }
+.pgc-auth-neu .pgc-auth-sub { color: var(--neu-ink2); }
+.pgc-auth-neu .pgc-switch {
+  background: var(--neu-bg); border: 0;
+  box-shadow: inset 4px 4px 10px rgba(163, 168, 205, 0.55), inset -4px -4px 10px rgba(255, 255, 255, 0.95);
+}
+.pgc-auth-neu .pgc-switch button { color: var(--neu-ink2); }
+.pgc-auth-neu .pgc-switch button[aria-pressed="true"] {
+  background: var(--neu-bg); color: var(--neu-violet-dark);
+  box-shadow: 4px 4px 10px rgba(163, 168, 205, 0.6), -4px -4px 10px rgba(255, 255, 255, 0.95);
+}
+.pgc-auth-neu .label-text { color: var(--neu-ink); }
+.pgc-auth-neu .help-text { color: var(--neu-ink2); font-size: 0.875rem; }
+.pgc-auth-neu .pgc-field-icon { color: var(--neu-ink2); }
+.pgc-auth-neu .pgc-field .input-glass {
+  background: var(--neu-bg);
+  border: 0;
+  border-radius: 16px;
+  color: var(--neu-ink);
+  font-size: 1rem;
+  box-shadow: inset 5px 5px 12px rgba(163, 168, 205, 0.55), inset -5px -5px 12px rgba(255, 255, 255, 0.95);
+}
+.pgc-auth-neu .pgc-field .input-glass::placeholder { color: #5A5E82; opacity: 1; }
+.pgc-auth-neu .pgc-field .input-glass:focus {
+  outline: 2px solid var(--neu-violet); outline-offset: 2px;
+  box-shadow: inset 5px 5px 12px rgba(163, 168, 205, 0.55), inset -5px -5px 12px rgba(255, 255, 255, 0.95);
+}
+.pgc-auth-neu .pgc-icon-btn { color: var(--neu-ink2); }
+.pgc-auth-neu .pgc-link { color: var(--neu-violet-dark); min-height: 44px; }
+.pgc-auth-neu .pgc-submit {
+  background: var(--neu-violet); color: #fff; border: 0; border-radius: 16px;
+  box-shadow: 6px 6px 16px rgba(84, 48, 224, 0.35), -4px -4px 12px rgba(255, 255, 255, 0.8);
+}
+.pgc-auth-neu .pgc-submit:hover:not(:disabled) { background: var(--neu-violet-dark); }
+.pgc-auth-neu .pgc-submit:disabled { opacity: 0.65; }
+.pgc-auth-neu .pgc-alert-error { background: #FDECEA; color: var(--neu-danger); border-color: var(--neu-danger); }
+.pgc-auth-neu .pgc-strength-head { color: var(--neu-ink2); }
+.pgc-auth-neu .pgc-strength-head strong { color: var(--neu-ink); }
+.pgc-auth-neu .pgc-strength-bars span { background: rgba(163, 168, 205, 0.45); }
+.pgc-auth-neu .pgc-strength-bars span.on { background: var(--neu-violet); }
+.pgc-auth-neu .pgc-terms { color: var(--neu-ink2); font-size: 0.875rem; }
+.pgc-auth-neu .pgc-terms a { color: var(--neu-violet-dark); }
+.pgc-auth-neu .pgc-trust { color: var(--neu-ink2); font-size: 0.875rem; }
+.pgc-auth-neu .pgc-trust svg { color: #0B6B4B; }
+.pgc-neu-footer { text-align: center; margin: 20px 0 0; color: var(--neu-ink2); font-size: 0.9375rem; }
+.pgc-neu-footer-link {
+  background: none; border: 0; padding: 0; font: inherit; font-weight: 700;
+  color: var(--neu-violet-dark); cursor: pointer; min-height: 44px;
+  display: inline-flex; align-items: center;
+}
+.pgc-neu-footer-link:hover { text-decoration: underline; }
+.pgc-auth-neu :focus-visible { outline: 2px solid var(--neu-violet); outline-offset: 2px; }
+@media (max-width: 420px) {
+  .pgc-neu-card { border-radius: 26px; box-shadow: 8px 8px 20px rgba(163,168,205,.55), -8px -8px 20px rgba(255,255,255,.95); }
+}
+.pgc-auth-neu .pgc-neu-brand { color: var(--neu-ink); background: none; -webkit-text-fill-color: var(--neu-ink); }

@@ -7,10 +7,18 @@ import {
   Sparkles, Clock, UserPlus, Languages, RotateCcw, Send,
   BadgeCheck, MousePointerClick, AtSign,
 } from 'lucide-react';
-import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { EXTERNAL_LINK_PROPS, SOCIAL_LINKS, SUPPORT_EMAIL } from '../lib/links';
 import { getPlans } from '../lib/api';
+import PinGuruMark from '../components/PinGuruMark';
+import { fetchPlanFlags } from '../components/automations/featureApi';
 import '../styles/landing.css';
+
+/* Restored pre-clear landing structure (hero, demo, trust strip,
+   how-it-works, features, languages, WhatsApp, pricing, blog, FAQ,
+   final CTA, footer + honest mailto newsletter) in the clear flat
+   light theme with the new logo. Light only: no theme toggle.
+   WhatsApp/multilingual copy is feature-detected from /plans flags
+   (featureApi) exactly like the app pages; Hinglish is a Pro feature. */
 
 /* ── Scroll reveal ─────────────────────────────────────────────────────────
    Uses the shared .reveal class (Agent A / base.css); JS only adds
@@ -81,7 +89,7 @@ const Navbar: React.FC = () => {
     <nav className={`landing-nav ${scrolled ? 'scrolled' : ''}`} aria-label="Main">
       <div className="landing-nav-inner glass lp-nav-glass">
         <Link to="/" className="landing-nav-logo" aria-label="PinGuru home">
-          <span className="landing-nav-logo-mark" aria-hidden="true">PG</span>
+          <PinGuruMark size={38} />
           <span className="landing-nav-logo-text">PinGuru</span>
         </Link>
 
@@ -94,7 +102,6 @@ const Navbar: React.FC = () => {
         </div>
 
         <div className="landing-nav-ctas">
-          <ThemeToggle />
           <Link to="/login" className="landing-nav-link">Log in</Link>
           <Link to="/register" className="neon-btn lp-btn-primary lp-btn-sm">
             Get started free <ArrowRight size={14} aria-hidden="true" />
@@ -120,10 +127,6 @@ const Navbar: React.FC = () => {
         <Link to="/blog" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Blog</Link>
         <Link to="/support" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Support</Link>
         <div className="mobile-nav-divider" />
-        <div className="lp-mobile-theme">
-          <span>Theme</span>
-          <ThemeToggle />
-        </div>
         <Link to="/login" className="mobile-nav-link" onClick={() => setMenuOpen(false)}>Log in</Link>
         <Link
           to="/register"
@@ -233,7 +236,7 @@ const DemoSimulator: React.FC = () => {
       <div className="lp-phone glass-strong lp-glass-strong" aria-hidden="true">
         <div className="lp-phone-notch" />
         <div className="lp-phone-head">
-          <span className="lp-avatar lp-avatar-brand">PG</span>
+          <span className="lp-avatar lp-avatar-brand"><PinGuruMark size={34} /></span>
           <span className="lp-phone-head-text">
             <strong>@yourbrand</strong>
             <small><span className="lp-live-dot" /> Automation on</small>
@@ -334,7 +337,7 @@ const Hero: React.FC = () => (
 /* ── Trust strip (honest proof, no invented numbers) ────────────────────── */
 const TRUST = [
   { icon: <MousePointerClick size={18} aria-hidden="true" />, title: 'Comment → DM, automatically', desc: 'Every matching comment gets your link in their inbox — you don’t reply one by one.' },
-  { icon: <Languages size={18} aria-hidden="true" />, title: 'Understands Hinglish', desc: '“link bhejo”, “price kya hai” — matched, not missed.' },
+  { icon: <Languages size={18} aria-hidden="true" />, title: 'Understands Hinglish (Pro)', desc: '“link bhejo”, “price kya hai” — matched, not missed, on the Pro plan.' },
   { icon: <ShieldCheck size={18} aria-hidden="true" />, title: 'Meta-rule friendly', desc: 'Replies only to people who interacted first, inside Meta’s messaging window.' },
   { icon: <BadgeCheck size={18} aria-hidden="true" />, title: 'Free to start', desc: 'Free plan with unlimited DMs. Upgrade only when you outgrow it.' },
 ];
@@ -492,14 +495,14 @@ const Features: React.FC = () => (
 
 /* ── Languages ──────────────────────────────────────────────────────────── */
 const LANGUAGE_EXAMPLES = [
-  { lang: 'Hinglish', text: '“bhai link bhejo”', state: 'Live', live: true },
+  { lang: 'Hinglish', text: '“bhai link bhejo”', state: 'Live · Pro', live: true },
   { lang: 'Telugu', text: '“link pampandi” · లింక్ పంపండి', state: 'Rolling out · Pro', live: false },
   { lang: 'Tamil', text: '“link anuppunga” · லிங்க் அனுப்புங்க', state: 'Rolling out · Pro', live: false },
   { lang: 'Kannada', text: '“link kalisi” · ಲಿಂಕ್ ಕಳಿಸಿ', state: 'Rolling out · Pro', live: false },
   { lang: 'Malayalam', text: '“link ayakkamo” · ലിങ്ക് അയക്കാമോ', state: 'Rolling out · Pro', live: false },
 ];
 
-const LanguagesSection: React.FC = () => (
+const LanguagesSection: React.FC<{ multilingualLive: boolean }> = ({ multilingualLive }) => (
   <section className="lp-section" id="languages">
     <div className="page-shell lp-shell lp-split">
       <Reveal>
@@ -509,13 +512,14 @@ const LanguagesSection: React.FC = () => (
         </h2>
         <p className="lp-section-desc lp-align-left">
           Most tools only match the exact keyword. PinGuru’s Hinglish matching
-          understands the way people actually comment, so fewer buyers slip
-          through. Telugu, Tamil, Kannada and Malayalam matching — in native
-          script and Roman typing — is rolling out for Pro.
+          (a Pro feature) understands the way people actually comment, so fewer
+          buyers slip through. {multilingualLive
+            ? 'Telugu, Tamil, Kannada and Malayalam matching — in native script and Roman typing — is live for Pro too.'
+            : 'Telugu, Tamil, Kannada and Malayalam matching — in native script and Roman typing — is rolling out for Pro.'}
         </p>
-        <Link to="/register" className="ghost-btn lp-btn-ghost lp-split-cta">
-          Try Hinglish matching free <ArrowRight size={15} aria-hidden="true" />
-        </Link>
+        <a href="#pricing" className="ghost-btn lp-btn-ghost lp-split-cta">
+          See Pro pricing <ArrowRight size={15} aria-hidden="true" />
+        </a>
       </Reveal>
       <Reveal delay={100}>
         <ul className="glass lp-card lp-lang-list">
@@ -525,7 +529,9 @@ const LanguagesSection: React.FC = () => (
                 <strong>{l.lang}</strong>
                 <span>{l.text}</span>
               </span>
-              <span className={`chip lp-chip lp-lang-state ${l.live ? 'lp-state-live' : ''}`}>{l.state}</span>
+              <span className={`chip lp-chip lp-lang-state ${l.live || multilingualLive ? 'lp-state-live' : ''}`}>
+                {l.live ? 'Live · Pro' : multilingualLive ? 'Live · Pro' : l.state}
+              </span>
             </li>
           ))}
         </ul>
@@ -535,6 +541,7 @@ const LanguagesSection: React.FC = () => (
 );
 
 /* ── WhatsApp handoff ───────────────────────────────────────────────────── */
+/* Rendered only when the /plans whatsapp_handoff flag is on for a plan. */
 const WhatsAppSection: React.FC = () => (
   <section className="lp-section lp-section-tight" id="whatsapp">
     <div className="page-shell lp-shell">
@@ -543,12 +550,12 @@ const WhatsAppSection: React.FC = () => (
           <div className="lp-whatsapp-copy">
             <p className="lp-eyebrow">
               <MessageCircle size={13} aria-hidden="true" /> WhatsApp handoff
-              <span className="chip lp-chip lp-state-soon">Rolling out</span>
+              <span className="chip lp-chip lp-state-live">Starter &amp; Pro</span>
             </p>
             <h2 className="lp-section-title lp-align-left">Start on Instagram.<br />Close on WhatsApp.</h2>
             <p className="lp-section-desc lp-align-left">
               When a follower is ready to buy, move the conversation to where
-              India actually chats. PinGuru is adding a WhatsApp handoff inside
+              India actually chats. PinGuru adds a WhatsApp handoff inside
               your DM flow, so hot leads land in your WhatsApp with context —
               not lost in a busy Instagram inbox.
             </p>
@@ -747,7 +754,7 @@ const FAQS = [
   },
   {
     q: 'Does it understand Hinglish and Indian languages?',
-    a: 'Yes — Hinglish matching understands comments like “bhai link bhejo” or “price kya hai”, not just exact English keywords. Telugu, Tamil, Kannada and Malayalam matching (native script and Roman typing) is rolling out for Pro.',
+    a: 'Yes — Hinglish matching (Pro) understands comments like “bhai link bhejo” or “price kya hai”, not just exact English keywords. Telugu, Tamil, Kannada and Malayalam matching (native script and Roman typing) is rolling out for Pro.',
   },
   {
     q: 'What do I need to get started?',
@@ -931,7 +938,7 @@ const Footer: React.FC = () => {
           <div className="footer-top">
             <div className="footer-brand">
               <Link to="/" className="footer-logo" aria-label="PinGuru home">
-                <span className="footer-logo-mark" aria-hidden="true">PG</span>
+                <PinGuruMark size={38} />
                 <span className="footer-logo-text">PinGuru</span>
               </Link>
               <p className="footer-tagline">
@@ -1037,23 +1044,44 @@ const Footer: React.FC = () => {
 };
 
 /* ── LandingPage ────────────────────────────────────────────────────────── */
-const LandingPage: React.FC = () => (
-  <div className="landing-page lp">
-    <Navbar />
-    <main>
-      <Hero />
-      <TrustStrip />
-      <HowItWorks />
-      <Features />
-      <LanguagesSection />
-      <WhatsAppSection />
-      <Pricing />
-      <BlogPreview />
-      <Faq />
-      <FinalCta />
-    </main>
-    <Footer />
-  </div>
-);
+const LandingPage: React.FC = () => {
+  // Feature-detect WhatsApp/multilingual from /plans flags, same as the
+  // app pages. Unknown/absent flags keep the WhatsApp section hidden and
+  // the extra languages labelled "rolling out" — nothing is over-claimed.
+  const [whatsappLive, setWhatsappLive] = useState(false);
+  const [multilingualLive, setMultilingualLive] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPlanFlags()
+      .then((flags) => {
+        if (cancelled) return;
+        const byPlan = Object.values(flags.byPlan);
+        setWhatsappLive(flags.whatsappHandoff || byPlan.some((f) => f.whatsappHandoff));
+        setMultilingualLive(flags.multilingualMatching || byPlan.some((f) => f.multilingualMatching));
+      })
+      .catch(() => { /* flags stay off: sections stay honest */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  return (
+    <div className="landing-page lp">
+      <Navbar />
+      <main>
+        <Hero />
+        <TrustStrip />
+        <HowItWorks />
+        <Features />
+        <LanguagesSection multilingualLive={multilingualLive} />
+        {whatsappLive && <WhatsAppSection />}
+        <Pricing />
+        <BlogPreview />
+        <Faq />
+        <FinalCta />
+      </main>
+      <Footer />
+    </div>
+  );
+};
 
 export default LandingPage;

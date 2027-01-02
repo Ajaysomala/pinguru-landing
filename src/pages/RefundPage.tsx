@@ -61,21 +61,21 @@ const RefundPage: React.FC = () => {
     <div className="refund-page">
       <div className="refund-shell">
         <Link to="/billing" className="refund-back">
-          <ArrowLeft size={15} aria-hidden="true" /> Back to Billing
+          <ArrowLeft size={15} aria-hidden="true" /> Back to plan and billing
         </Link>
 
         <div className="glass refund-card">
           <div className="refund-head">
             <span className="refund-head-icon" aria-hidden="true"><Home size={19} /></span>
             <div>
-              <h1>Refund Request</h1>
-              <p>We review all refund requests within 5 business days</p>
+              <h1>Ask for a refund</h1>
+              <p>We review every request within 5 business days.</p>
             </div>
           </div>
 
           <div className="refund-body">
             <div className="refund-policy-note">
-              <p><AlertTriangle size={15} aria-hidden="true" /> Refund Policy</p>
+              <p><AlertTriangle size={15} aria-hidden="true" /> Refund policy</p>
               <ul>
                 <li>Refunds eligible within <strong>7 days</strong> of payment if service was not used.</li>
                 <li>No refunds for partial months or after automation rules have been triggered.</li>
@@ -99,7 +99,7 @@ const RefundPage: React.FC = () => {
 
             <div className="refund-field">
               <label htmlFor="refund-payment-id">
-                Razorpay Payment ID <span>(optional)</span>
+                Razorpay payment ID <span>(optional)</span>
               </label>
               <input
                 id="refund-payment-id"
@@ -132,7 +132,7 @@ const RefundPage: React.FC = () => {
 
             <div className="refund-field">
               <label id="refund-screenshots-label">
-                Payment Screenshots <span>(optional)</span>
+                Payment screenshots <span>(optional)</span>
               </label>
               <button
                 type="button"
@@ -183,7 +183,7 @@ const RefundPage: React.FC = () => {
               disabled={loading || !reason.trim()}
               className="neon-btn lp-btn-primary refund-submit"
             >
-              {loading ? 'Submitting…' : 'Submit Refund Request'}
+              {loading ? 'Submitting…' : 'Submit refund request'}
             </button>
 
             <p className="refund-questions">
@@ -193,7 +193,7 @@ const RefundPage: React.FC = () => {
         </div>
 
         <div className="glass refund-card refund-detail">
-          <h2>Full Refund Policy</h2>
+          <h2>Full refund policy</h2>
           <p><strong>Eligibility:</strong> You may request a refund within 7 calendar days of your subscription payment if you have not used any DM automation features (no rules triggered, no DMs sent).</p>
           <p><strong>Non-refundable cases:</strong> Refunds will not be issued if automation rules have been active and DMs have been sent during the billing period, or if the request is made after 7 days from payment.</p>
           <p><strong>Process:</strong> Submit this form with your payment ID. Our team reviews within 5 business days. Approved refunds are returned to your original Razorpay/UPI/card within 5–7 additional business days.</p>

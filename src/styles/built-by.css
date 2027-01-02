@@ -100,3 +100,59 @@
   .built-by-link { transition: none; }
   .built-by-link:hover { transform: none; }
 }
+
+/* ============================================================
+   CLEAR redesign layer — flat, light, tints not boxes.
+   ============================================================ */
+.built-by-card {
+  --clear-ink: var(--ink, #0E1433);
+  --clear-ink-soft: var(--ink-soft, #434A6B);
+  --clear-blue: var(--blue, #1F3FE0);
+  --clear-blue-dark: var(--blue-dark, #142A9C);
+  --clear-blue-tint: var(--blue-tint, #E9EEFF);
+  --clear-blue-mid: var(--blue-mid, #B9C7FF);
+  --clear-grey-tint: var(--grey-tint, #F1F3FB);
+  --clear-line: var(--line, #E3E7F4);
+  --clear-control: var(--control, #747B99);
+  --clear-green: var(--green, #0B6B4B);
+  --clear-green-tint: var(--green-tint, #DDF5EA);
+  --clear-amber-tint: var(--amber-tint, #FFF1D6);
+  --clear-pink-tint: var(--pink-tint, #FFE9EF);
+  --clear-error: var(--error, #B3261E);
+  --clear-error-tint: var(--error-tint, #FDECEA);
+  --clear-font: 'Figtree', system-ui, -apple-system, sans-serif;
+  --clear-display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+
+  display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px;
+  background: var(--clear-grey-tint); background-image: none;
+  border: 0; border-radius: 28px; padding: 26px 28px;
+  color: var(--clear-ink); font-family: var(--clear-font);
+  box-shadow: none !important; backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.built-by-avatar {
+  width: 60px; height: 60px; flex: none; display: grid; place-items: center;
+  background: var(--clear-blue-tint); color: var(--clear-blue); border-radius: 50%;
+  font-family: var(--clear-display); font-weight: 800; font-size: 20px;
+}
+.built-by-text { flex: 1 1 240px; min-width: 0; }
+.built-by-title {
+  margin: 0; font-family: var(--clear-display); font-weight: 800;
+  letter-spacing: -0.03em; font-size: 24px; color: var(--clear-ink);
+}
+.built-by-bio { margin: 6px 0 0; font-size: 16px; line-height: 1.55; color: var(--clear-ink-soft); }
+.built-by-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.built-by-link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px;
+  background: #FFFFFF; color: var(--clear-blue); border-radius: 14px;
+  font-size: 16px; font-weight: 700; text-decoration: none;
+  transition: background-color 250ms ease;
+}
+.built-by-link:hover { background: var(--clear-blue-tint); color: var(--clear-blue-dark); }
+.built-by-link:focus-visible { outline: 3px solid var(--clear-blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .built-by-link { transition: none; }
+}
+
+/* Clear layer wins over older light-theme variants too. */
+[data-theme="light"] .built-by-link, .light .built-by-link { color: var(--clear-blue, #1F3FE0); background: #FFFFFF; }

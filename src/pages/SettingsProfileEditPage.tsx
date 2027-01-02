@@ -138,11 +138,11 @@ const SettingsProfileEditPage: React.FC = () => {
       <section className="glass settings-edit-hero">
         <Link to="/settings" className="settings-back-link">
           <ArrowLeft size={14} />
-          Back to Settings
+          Back to settings
         </Link>
         <p className="settings-edit-kicker"><Sparkles size={12} aria-hidden="true" /> Profile</p>
-        <h1 className="page-title settings-edit-title">Edit profile</h1>
-        <p className="page-subtitle">Update your name and business category so your account stays accurate.</p>
+        <h1 className="page-title settings-edit-title">Edit your profile</h1>
+        <p className="page-subtitle">Your name, photo and kind of work.</p>
       </section>
 
       {error && (
@@ -164,7 +164,7 @@ const SettingsProfileEditPage: React.FC = () => {
             <User size={16} aria-hidden="true" />
             <h2 className="settings-edit-section-title">Profile details</h2>
           </div>
-          <p>This information appears throughout your dashboard.</p>
+          <p>This is how PinGuru greets you.</p>
         </div>
 
         <div className="settings-edit-body">

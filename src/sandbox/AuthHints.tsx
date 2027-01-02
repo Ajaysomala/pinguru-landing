@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { FlaskConical, RefreshCw } from 'lucide-react';
-import { fetchSandboxStatus, sandboxTestLogin, TEST_EMAIL_DOMAIN, TEST_OTP, type SandboxStatus } from './api';
+import { ArrowRight, FlaskConical, RefreshCw } from 'lucide-react';
+import {
+  fetchSandboxStatus,
+  sandboxTestLogin,
+  environmentLabel,
+  TEST_EMAIL_DOMAIN,
+  TEST_OTP,
+  type SandboxStatus,
+} from './api';
 import './sandbox.css';
 
 interface AuthHintsProps {
@@ -10,16 +17,22 @@ interface AuthHintsProps {
   onFillEmail?: (email: string) => void;
 }
 
-const TEST_ACCOUNTS = [
-  { email: `free@${TEST_EMAIL_DOMAIN}`, label: 'Free plan' },
-  { email: `starter@${TEST_EMAIL_DOMAIN}`, label: 'Starter plan' },
-  { email: `pro@${TEST_EMAIL_DOMAIN}`, label: 'Pro plan' },
+const FALLBACK_ACCOUNTS = [
+  { email: `free@${TEST_EMAIL_DOMAIN}`, plan: 'free' },
+  { email: `starter@${TEST_EMAIL_DOMAIN}`, plan: 'starter' },
+  { email: `pro@${TEST_EMAIL_DOMAIN}`, plan: 'pro' },
 ];
 
+function planLabel(plan: string): string {
+  const value = plan.trim().toLowerCase();
+  return `${value.charAt(0).toUpperCase()}${value.slice(1)} plan`;
+}
+
 /**
- * Sandbox test-login card for the auth page. Only loaded in
- * non-production builds and only shown when the backend confirms
- * sandbox mode. One tap signs in as a seeded test account.
+ * Test sign-in card for the auth page. Only loaded in non-production
+ * builds and only shown when the backend confirms sandbox mode.
+ * One tap signs in as a seeded test account on that plan — no real
+ * account, payment or Instagram connection is involved.
  */
 const AuthHints: React.FC<AuthHintsProps> = ({ onLoggedIn, onFillEmail }) => {
   const [status, setStatus] = useState<SandboxStatus | null>(null);
@@ -36,6 +49,11 @@ const AuthHints: React.FC<AuthHintsProps> = ({ onLoggedIn, onFillEmail }) => {
 
   if (!status) return null;
 
+  const accounts = status.test_accounts && status.test_accounts.length > 0
+    ? status.test_accounts
+    : FALLBACK_ACCOUNTS;
+  const environment = environmentLabel(status.environment);
+
   const handleTestLogin = async (email: string) => {
     if (busyEmail) return;
     setBusyEmail(email);
@@ -44,55 +62,70 @@ const AuthHints: React.FC<AuthHintsProps> = ({ onLoggedIn, onFillEmail }) => {
       await sandboxTestLogin(email, TEST_OTP);
       await onLoggedIn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Test login failed. Is the sandbox backend running?');
+      setError(
+        err instanceof Error
+          ? `${err.message} Check the ${environment.toLowerCase()} backend is running with sandbox mode on, then try again.`
+          : `Test sign-in failed. Check the ${environment.toLowerCase()} backend is running with sandbox mode on, then try again.`,
+      );
     } finally {
       setBusyEmail(null);
     }
   };
 
   return (
-    <section className="pg-sandbox-card" aria-label="Sandbox test accounts">
+    <section className="pg-sandbox-card" aria-label="Test sign-in">
       <h2>
-        <FlaskConical size={16} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: 6 }} />
-        Sandbox test accounts
+        <FlaskConical size={17} aria-hidden="true" />
+        Test sign-in
+        <span className="pg-sandbox-env-chip">{environment}</span>
       </h2>
       <p>
-        One tap signs you in with demo data. Or use any{' '}
-        <strong>@{TEST_EMAIL_DOMAIN}</strong> email in the normal form with OTP{' '}
-        <strong>{TEST_OTP}</strong>.
+        Pick a plan to sign in instantly with demo automations and contacts.
+        These are test accounts only — nothing here touches production.
       </p>
-      <div className="pg-sandbox-actions">
-        {TEST_ACCOUNTS.map((account) => (
+      <div className="pg-sandbox-plan-list">
+        {accounts.map((account) => (
           <button
             key={account.email}
             type="button"
-            className="ghost-btn"
+            className="pg-sandbox-plan-btn"
             disabled={busyEmail !== null}
             onClick={() => void handleTestLogin(account.email)}
-            aria-label={`Sign in as ${account.email} (${account.label})`}
+            aria-label={`Sign in as ${account.email} on the ${planLabel(account.plan)}`}
           >
-            {busyEmail === account.email
-              ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
-              : null}
-            {account.label}
+            <span>
+              <span className="pg-sandbox-plan-name">{planLabel(account.plan)}</span>
+              <span className="pg-sandbox-plan-email">{account.email}</span>
+            </span>
+            <span className="pg-sandbox-plan-go" aria-hidden="true">
+              {busyEmail === account.email
+                ? <RefreshCw size={16} className="animate-spin" />
+                : <>Sign in <ArrowRight size={16} /></>}
+            </span>
           </button>
         ))}
-        {onFillEmail && (
+      </div>
+      <p style={{ marginTop: 12 }}>
+        Prefer the normal form? Use any <strong>@{TEST_EMAIL_DOMAIN}</strong> email
+        with OTP <strong>{TEST_OTP}</strong>.
+      </p>
+      {onFillEmail && (
+        <div className="pg-sandbox-actions">
           <button
             type="button"
             className="ghost-btn"
             disabled={busyEmail !== null}
             onClick={() => onFillEmail(`pro@${TEST_EMAIL_DOMAIN}`)}
           >
-            Fill test email instead
+            Fill a test email instead
           </button>
-        )}
-      </div>
-      <p style={{ marginTop: 10, fontSize: '0.8125rem' }}>
-        {TEST_ACCOUNTS.map((a) => a.email).join(' · ')} — OTP {TEST_OTP}
-      </p>
+        </div>
+      )}
       {error && (
-        <div className="pg-sandbox-result is-error" role="alert">{error}</div>
+        <div className="pg-sandbox-result is-error" role="alert">
+          <span className="pg-sandbox-result-title">Test sign-in did not work</span>
+          <p className="pg-sandbox-result-next">{error}</p>
+        </div>
       )}
     </section>
   );

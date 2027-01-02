@@ -663,3 +663,289 @@
     animation: none !important;
   }
 }
+
+/* ============================================================
+   CLEAR redesign layer — flat, light, tints not boxes.
+   Scoped overrides; earlier glass/neon rules above are
+   neutralised inside this page only.
+   ============================================================ */
+.contacts-page {
+  --clear-ink: var(--ink, #0E1433);
+  --clear-ink-soft: var(--ink-soft, #434A6B);
+  --clear-blue: var(--blue, #1F3FE0);
+  --clear-blue-dark: var(--blue-dark, #142A9C);
+  --clear-blue-tint: var(--blue-tint, #E9EEFF);
+  --clear-blue-mid: var(--blue-mid, #B9C7FF);
+  --clear-grey-tint: var(--grey-tint, #F1F3FB);
+  --clear-line: var(--line, #E3E7F4);
+  --clear-control: var(--control, #747B99);
+  --clear-green: var(--green, #0B6B4B);
+  --clear-green-tint: var(--green-tint, #DDF5EA);
+  --clear-amber-tint: var(--amber-tint, #FFF1D6);
+  --clear-pink-tint: var(--pink-tint, #FFE9EF);
+  --clear-error: var(--error, #B3261E);
+  --clear-error-tint: var(--error-tint, #FDECEA);
+  --clear-font: 'Figtree', system-ui, -apple-system, sans-serif;
+  --clear-display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+
+  color: var(--clear-ink);
+  font-family: var(--clear-font);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.contacts-page {
+  background: #FFFFFF;
+  border-radius: 28px;
+  padding: clamp(20px, 4vw, 44px);
+}
+
+.contacts-page *, .contacts-page *::before, .contacts-page *::after {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.contacts-page h1, .contacts-page h2, .contacts-page h3 {
+  font-family: var(--clear-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--clear-ink);
+}
+.contacts-page .page-title {
+  font-family: var(--clear-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-size: clamp(36px, 5vw, 56px);
+  color: var(--clear-ink);
+  display: block;
+}
+.contacts-page .page-subtitle {
+  color: var(--clear-ink-soft);
+  font-size: 18px;
+  line-height: 1.55;
+  max-width: 56ch;
+  margin-top: 12px;
+}
+.contacts-page .gradient-text, .contacts-page .lp-gradient {
+  background: none !important;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
+  color: inherit;
+}
+.contacts-page .glass, .contacts-page .glass-strong, .contacts-page .glass-hover, .contacts-page .lp-card, .contacts-page .lp-glass-strong,
+.contacts-page .stat-card, .contacts-page .section-card {
+  background: var(--clear-grey-tint);
+  background-image: none;
+  border: 0;
+  border-radius: 28px;
+  color: var(--clear-ink);
+}
+.contacts-page .stat-card::before { display: none; }
+.contacts-page .glass-hover:hover, .contacts-page .lp-card:hover { transform: none; border-color: transparent; }
+.contacts-page a { color: var(--clear-blue); }
+.contacts-page a:hover { color: var(--clear-blue-dark); }
+.contacts-page :focus-visible {
+  outline: 3px solid var(--clear-blue) !important;
+  outline-offset: 2px;
+}
+.contacts-page .neon-btn, .contacts-page .lp-btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 26px;
+  background: var(--clear-blue); background-image: none;
+  color: #FFFFFF; border: 0; border-radius: 14px;
+  font-family: var(--clear-font); font-weight: 700; font-size: 17px;
+  text-decoration: none; cursor: pointer; white-space: normal; text-align: center;
+  transition: background-color 250ms ease;
+}
+.contacts-page .neon-btn:hover, .contacts-page .lp-btn-primary:hover { background: var(--clear-blue-dark); color: #FFFFFF; transform: none; }
+.contacts-page .neon-btn:disabled, .contacts-page .lp-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.contacts-page .ghost-btn, .contacts-page .lp-btn-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px;
+  background: var(--clear-blue-tint); background-image: none;
+  color: var(--clear-blue); border: 0; border-radius: 14px;
+  font-family: var(--clear-font); font-weight: 700; font-size: 16px;
+  text-decoration: none; cursor: pointer; white-space: normal; text-align: center;
+  transition: background-color 250ms ease;
+}
+.contacts-page .ghost-btn:hover, .contacts-page .lp-btn-ghost:hover { background: var(--clear-blue-mid); color: var(--clear-blue-dark); transform: none; }
+.contacts-page .ghost-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.contacts-page .ghost-btn.is-danger { background: var(--clear-error-tint); color: var(--clear-error); }
+.contacts-page .ghost-btn.is-danger:hover { background: var(--clear-pink-tint); color: var(--clear-error); }
+.contacts-page .chip, .contacts-page .lp-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 4px 14px;
+  background: var(--clear-grey-tint); background-image: none;
+  color: var(--clear-ink-soft); border: 0; border-radius: 999px;
+  font-size: 15px; font-weight: 600; white-space: normal;
+}
+.contacts-page button.chip, .contacts-page button.lp-chip { min-height: 44px; cursor: pointer; font-family: var(--clear-font); }
+.contacts-page .chip:hover, .contacts-page .lp-chip:hover { color: var(--clear-ink); border-color: transparent; }
+.contacts-page .chip-active, .contacts-page .lp-chip-active, .contacts-page .chip.chip-active:hover {
+  background: var(--clear-blue); background-image: none; color: #FFFFFF;
+}
+.contacts-page .input-glass, .contacts-page .lp-input, .contacts-page input[type="text"], .contacts-page input[type="email"],
+.contacts-page input[type="password"], .contacts-page input[type="search"], .contacts-page input[type="tel"],
+.contacts-page input[type="number"], .contacts-page select, .contacts-page textarea {
+  background: #FFFFFF; background-image: none;
+  border: 1.5px solid var(--clear-control);
+  border-radius: 14px;
+  color: var(--clear-ink);
+  font-family: var(--clear-font);
+  font-size: 17px;
+  min-height: 52px;
+  padding: 12px 16px;
+}
+.contacts-page textarea { min-height: 120px; line-height: 1.55; }
+.contacts-page .input-glass::placeholder, .contacts-page input::placeholder, .contacts-page textarea::placeholder { color: var(--clear-ink-soft); opacity: 1; }
+.contacts-page .input-glass:focus, .contacts-page input:focus, .contacts-page select:focus, .contacts-page textarea:focus {
+  border-color: var(--clear-blue);
+  outline: 3px solid var(--clear-blue-mid);
+  outline-offset: 0;
+}
+.contacts-page .input-glass[aria-invalid="true"] { border-color: var(--clear-error); }
+.contacts-page .input-glass:disabled, .contacts-page input:disabled { background: var(--clear-grey-tint); color: var(--clear-ink-soft); opacity: 1; }
+.contacts-page .label-text { color: var(--clear-ink); font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.contacts-page .help-text { color: var(--clear-ink-soft); font-size: 15px; line-height: 1.55; }
+.contacts-page .error-text { color: var(--clear-error); font-size: 15px; font-weight: 600; }
+.contacts-page .skeleton {
+  background: var(--clear-grey-tint); background-image: none;
+  border-radius: 20px; animation: clearPulse 1.6s ease-in-out infinite;
+}
+@keyframes clearPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.contacts-page .empty-state {
+  background: var(--clear-grey-tint); background-image: none;
+  border: 0; border-radius: 28px; color: var(--clear-ink-soft);
+  padding: clamp(28px, 6vw, 48px) 24px;
+}
+.contacts-page .empty-state h2, .contacts-page .empty-state h3 { color: var(--clear-ink); }
+.contacts-page small { font-size: 15px; }
+@media (prefers-reduced-motion: reduce) {
+  .contacts-page *, .contacts-page *::before, .contacts-page *::after { animation: none !important; transition: none !important; }
+}
+
+.contacts-page { display: flex; flex-direction: column; gap: 24px; }
+.contacts-header {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 28px;
+}
+.contacts-title-icon { display: none; }
+.contacts-plan-chip { background: var(--clear-blue-tint); color: var(--clear-ink); min-height: 44px; font-size: 16px; }
+.contacts-stats {
+  display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.contacts-stat { padding: 24px; border-radius: 28px; }
+.contacts-stat:nth-child(1) { background: var(--clear-blue-tint); }
+.contacts-stat:nth-child(2) { background: var(--clear-green-tint); }
+.contacts-stat:nth-child(3) { background: var(--clear-amber-tint); }
+.contacts-stat:nth-child(4) { background: var(--clear-pink-tint); }
+.contacts-stat-value {
+  margin: 0; font-family: var(--clear-display); font-weight: 800; letter-spacing: -0.03em;
+  font-size: clamp(36px, 5vw, 48px); line-height: 1.05; color: var(--clear-ink);
+}
+.contacts-stat-label { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--clear-ink-soft); }
+.wa-leads { background: var(--clear-green-tint); border-radius: 28px; padding: clamp(20px, 4vw, 32px); }
+.wa-leads-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.wa-leads-title {
+  margin: 0; font-family: var(--clear-display); font-weight: 800; letter-spacing: -0.03em;
+  font-size: 28px; color: var(--clear-ink); display: flex; align-items: center; gap: 10px;
+}
+.wa-leads-title > svg { color: var(--clear-green); }
+.wa-leads-sub { margin: 0; font-size: 16px; color: var(--clear-ink-soft); }
+.wa-leads-list { display: grid; gap: 12px; margin-top: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.wa-lead-card { background: #FFFFFF; border: 0; border-radius: 24px; padding: 20px; }
+.wa-lead-main { display: flex; gap: 14px; align-items: flex-start; }
+.wa-lead-avatar {
+  width: 48px; height: 48px; flex: none; display: grid; place-items: center;
+  background: var(--clear-green-tint); color: var(--clear-green);
+  border-radius: 50%; font-weight: 800; font-size: 16px;
+}
+.wa-lead-copy { min-width: 0; }
+.wa-lead-name { margin: 0; font-size: 17px; font-weight: 700; color: var(--clear-ink); overflow-wrap: anywhere; }
+.wa-lead-meta { margin: 2px 0 0; font-size: 15px; color: var(--clear-ink-soft); overflow-wrap: anywhere; }
+.wa-lead-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.wa-chip-ok { background: var(--clear-green-tint); color: var(--clear-green); }
+.wa-chip-warn { background: var(--clear-amber-tint); color: var(--clear-ink); }
+.wa-lead-note { margin-top: 12px; }
+.wa-lead-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.wa-action-btn { min-height: 48px; }
+.wa-leads-empty { background: #FFFFFF; }
+.wa-leads-error {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px;
+  background: var(--clear-error-tint); color: var(--clear-error);
+  border-radius: 20px; padding: 16px 20px; font-size: 16px; font-weight: 600;
+}
+.wa-result { border-radius: 16px; padding: 12px 16px; font-size: 15px; font-weight: 600; }
+.wa-result.ok { background: var(--clear-green-tint); color: var(--clear-green); }
+.wa-result.error { background: var(--clear-error-tint); color: var(--clear-error); }
+.wa-lead-skeleton { min-height: 120px; background: rgba(255, 255, 255, 0.65); }
+.contacts-filter-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+  background: var(--clear-grey-tint); border-radius: 28px; padding: 18px;
+}
+.contacts-search { position: relative; flex: 1 1 260px; }
+.contacts-search > svg {
+  position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+  color: var(--clear-ink-soft); pointer-events: none;
+}
+.contacts-search-input { width: 100%; padding-left: 46px; }
+.contacts-filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.contacts-filter-chip { background: #FFFFFF; min-height: 44px; }
+.contacts-filter-chip.chip-active { background: var(--clear-blue); color: #FFFFFF; }
+.contacts-export-btn { background: #FFFFFF; min-height: 52px; }
+.contacts-filter-note { margin: -8px 4px 0; }
+.contacts-table-wrap { background: #FFFFFF; border-radius: 0; padding: 0; overflow-x: auto; }
+.contacts-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.contacts-table th {
+  text-align: left; padding: 14px 16px; font-size: 15px; font-weight: 700;
+  color: var(--clear-ink-soft); border-bottom: 1px solid var(--clear-line); white-space: nowrap;
+}
+.contacts-table td {
+  padding: 16px; color: var(--clear-ink); vertical-align: middle;
+  border-bottom: 1px solid var(--clear-line);
+}
+.contacts-table tbody tr:hover { background: var(--clear-grey-tint); }
+.contacts-contact-cell { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.contacts-avatar {
+  width: 48px; height: 48px; flex: none; display: grid; place-items: center;
+  background: var(--clear-blue-tint); color: var(--clear-blue);
+  border-radius: 50%; font-weight: 800; font-size: 16px;
+}
+.contacts-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.contacts-id { margin: 2px 0 0; font-size: 15px; color: var(--clear-ink-soft); overflow-wrap: anywhere; }
+.contacts-email-chip { background: var(--clear-green-tint); color: var(--clear-green); overflow-wrap: anywhere; }
+.contacts-none { color: var(--clear-ink-soft); font-size: 15px; }
+.contacts-num { font-weight: 700; }
+.contacts-empty { padding: 40px 24px; text-align: center; color: var(--clear-ink-soft); }
+.contacts-empty strong { color: var(--clear-ink); font-size: 20px; }
+.contacts-empty svg { color: var(--clear-error); }
+.contacts-retry-btn, .contacts-clear-btn { margin-top: 16px; }
+.contacts-skeleton-line { min-height: 44px; }
+.contacts-pagination {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  font-size: 16px; color: var(--clear-ink-soft);
+}
+.contacts-pagination p { margin: 0; }
+.contacts-pagination-btns { display: flex; align-items: center; gap: 12px; }
+.contacts-page-btn { width: 48px; min-height: 48px; padding: 0; border-radius: 14px; }
+.contacts-page-indicator { font-weight: 700; color: var(--clear-ink); }
+@media (max-width: 720px) {
+  .contacts-table thead { display: none; }
+  .contacts-table, .contacts-table tbody, .contacts-table tr, .contacts-table td { display: block; width: 100%; }
+  .contacts-table tbody tr {
+    background: var(--clear-grey-tint); border-radius: 24px;
+    padding: 10px 18px; margin-bottom: 12px;
+  }
+  .contacts-table td { border-bottom: 0; padding: 8px 0; }
+  .contacts-table td::before {
+    content: attr(data-label); display: block; margin-bottom: 4px;
+    font-size: 15px; font-weight: 700; color: var(--clear-ink-soft);
+  }
+  .contacts-table td[colspan] { padding: 0; }
+  .contacts-table td[colspan]::before { display: none; }
+  .contacts-export-btn { width: 100%; }
+}

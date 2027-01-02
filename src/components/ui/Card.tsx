@@ -27,8 +27,8 @@ interface CardHeaderProps {
 export const CardHeader: React.FC<CardHeaderProps> = ({ title, subtitle, action, className }) => (
   <div className={classNames('flex items-start justify-between gap-3 mb-4', className)}>
     <div className="min-w-0">
-      <h3 className="font-display font-bold text-[var(--text-1)] text-base">{title}</h3>
-      {subtitle && <p className="text-sm text-[var(--text-2)] mt-0.5">{subtitle}</p>}
+      <h3 className="font-display font-extrabold tracking-tight text-[var(--ink)] text-lg">{title}</h3>
+      {subtitle && <p className="text-[15px] text-[var(--ink-soft)] mt-0.5">{subtitle}</p>}
     </div>
     {action && <div className="flex-shrink-0">{action}</div>}
   </div>

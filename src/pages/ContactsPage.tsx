@@ -6,7 +6,6 @@ import {
   Download,
   RefreshCw,
   Mail,
-  Users,
   AlertCircle,
 } from 'lucide-react';
 import { getContacts, getContactStats, exportContactsCsv } from '../lib/api';
@@ -35,10 +34,10 @@ interface ContactStats {
 
 const TRIGGER_FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'keyword', label: 'Keyword DM' },
+  { id: 'keyword', label: 'Word in DM' },
   { id: 'comment', label: 'Comment' },
   { id: 'story_mention', label: 'Story reply' },
-  { id: 'new_dm', label: 'New DM' },
+  { id: 'new_dm', label: 'First DM' },
 ];
 
 const ContactsPage: React.FC = () => {
@@ -124,12 +123,12 @@ const ContactsPage: React.FC = () => {
   const triggerLabel = (t?: string) => {
     if (!t) return '—';
     const known: Record<string, string> = {
-      keyword: 'Keyword DM',
+      keyword: 'Word in DM',
       comment: 'Comment',
       post_comment: 'Comment',
       story_mention: 'Story reply',
       story_reply: 'Story reply',
-      new_dm: 'New DM',
+      new_dm: 'First DM',
     };
     return known[t] ?? t.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   };
@@ -157,12 +156,9 @@ const ContactsPage: React.FC = () => {
     <div className="contacts-page">
       <div className="contacts-header">
         <div>
-          <h1 className="page-title contacts-title">
-            <span className="contacts-title-icon"><Users size={20} aria-hidden="true" /></span>
-            Contacts
-          </h1>
+          <h1 className="page-title contacts-title">People</h1>
           <p className="page-subtitle">
-            Everyone your automations have talked to — your leads, in one place.
+            Everyone your automations have talked to, in one place.
           </p>
         </div>
         <span className="chip contacts-plan-chip">
@@ -204,8 +200,8 @@ const ContactsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="input-glass contacts-search-input"
-            aria-label="Filter contacts on this page"
-            placeholder="Filter this page by username or email…"
+            aria-label="Filter people on this page"
+            placeholder="Search this page by username or email…"
             type="search"
           />
         </div>
@@ -236,15 +232,15 @@ const ContactsPage: React.FC = () => {
         </button>
       </div>
       <p className="help-text contacts-filter-note">
-        Search and filters apply to the {LIMIT} contacts on this page. Export downloads everyone.
+        Search and filters apply to the {LIMIT} people on this page. Export downloads everyone.
       </p>
 
       {/* Table (cards on mobile) */}
-      <section className="glass contacts-table-wrap" aria-label="Your contacts">
+      <section className="glass contacts-table-wrap" aria-label="Your people">
         <table className="contacts-table">
           <thead>
             <tr>
-              <th scope="col">Contact</th>
+              <th scope="col">Person</th>
               <th scope="col">Email collected</th>
               <th scope="col">Found you via</th>
               <th scope="col">DMs</th>
@@ -274,11 +270,11 @@ const ContactsPage: React.FC = () => {
               <tr>
                 <td colSpan={5}>
                   <div className="empty-state contacts-empty">
-                    <p><strong>{hasFilters ? 'No contacts match on this page' : 'No contacts yet'}</strong></p>
+                    <p><strong>{hasFilters ? 'No one matches on this page' : 'No people yet'}</strong></p>
                     <p>
                       {hasFilters
                         ? 'Try a different search, or clear the filters.'
-                        : 'When someone comments your keyword or DMs you, they will appear here automatically.'}
+                        : 'When someone comments your word or messages you, they will appear here automatically.'}
                     </p>
                     {hasFilters && (
                       <button
@@ -295,7 +291,7 @@ const ContactsPage: React.FC = () => {
             ) : (
               filteredContacts.map((contact) => (
                 <tr key={contact.id}>
-                  <td data-label="Contact">
+                  <td data-label="Person">
                     <div className="contacts-contact-cell">
                       <div className="contacts-avatar" aria-hidden="true">{initialsFrom(contact)}</div>
                       <div className="contacts-contact-copy">
@@ -324,7 +320,7 @@ const ContactsPage: React.FC = () => {
             )}
           </tbody>
         </table>
-        {loading && <p className="sr-only" role="status">Loading contacts…</p>}
+        {loading && <p className="sr-only" role="status">Loading people…</p>}
       </section>
 
       {totalPages > 1 && (
