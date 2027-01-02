@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle, ArrowLeft, KeyRound, Mail, Eye, EyeOff, Check } from 'lucide-react';
 import { requestPasswordReset, resetPassword } from '../lib/api';
 import '../styles/auth.css';
+import '../styles/connect.css';
 
 const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -93,7 +94,7 @@ const ForgotPasswordPage: React.FC = () => {
   );
 
   return (
-    <div className="pgc-auth-centered pgc-page">
+    <div className="pgc-auth-centered pgc-page clear-auth">
       <div className="pgc-auth-card glass">
         <Link to="/" className="pgc-brand" style={{ marginBottom: 20 }}>
           <span className="pgc-brand-mark" aria-hidden="true">PG</span>

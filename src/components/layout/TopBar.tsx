@@ -1,10 +1,9 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Menu, CircleHelp, Search, Camera, Zap, CreditCard, Settings, User, LogOut, ChevronDown, Sparkles, Share2 } from 'lucide-react';
+import { Menu, CircleHelp, Search, Camera, Zap, CreditCard, Settings, User, LogOut, ChevronDown, BarChart2, Users, LifeBuoy } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
 import { useAuth } from '../../App';
 import { logout } from '../../lib/api';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import { storage } from '../../lib/storage';
 
 interface TopBarProps {
@@ -13,13 +12,18 @@ interface TopBarProps {
 }
 
 const QUICK_LINKS = [
-  { label: 'Connect Instagram', href: '/connect', icon: Camera, keywords: 'instagram connect oauth' },
-  { label: 'Automation Rules', href: '/rules', icon: Zap, keywords: 'rules automation dm' },
-  { label: 'Billing & Plans', href: '/billing', icon: CreditCard, keywords: 'billing plans upgrade razorpay' },
+  { label: 'Instagram', href: '/connect', icon: Camera, keywords: 'instagram connect oauth' },
+  { label: 'Automations', href: '/rules', icon: Zap, keywords: 'automations word dm rules' },
+  { label: 'Plan', href: '/billing', icon: CreditCard, keywords: 'plan billing upgrade razorpay' },
   { label: 'Settings', href: '/settings', icon: Settings, keywords: 'profile account privacy delete' },
   { label: 'Support', href: '/support', icon: CircleHelp, keywords: 'help support faq' },
 ];
 
+/**
+ * Legacy top bar kept for compatibility; the app shell now uses
+ * Header.tsx. Same clear labels, colours and profile menu here so the
+ * two never disagree if this is mounted again.
+ */
 export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -49,8 +53,15 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
         setShowUserMenu(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowUserMenu(false);
+    };
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const results = useMemo(() => {
@@ -67,12 +78,17 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
     navigate(href);
   };
 
+  const goTo = (path: string) => {
+    setShowUserMenu(false);
+    navigate(path);
+  };
+
   const displayName = user?.display_name || user?.first_name || (user?.email ? user.email.split('@')[0] : 'Creator');
   const initials = (displayName.slice(0, 2) || 'PG').toUpperCase();
-  const planLabel = user?.plan ? `${user.plan.charAt(0).toUpperCase()}${user.plan.slice(1)} Tier` : 'Free Tier';
+  const planLabel = user?.plan ? `${user.plan.charAt(0).toUpperCase()}${user.plan.slice(1)} plan` : 'Free plan';
 
   return (
-    <header className="pg-topbar px-4 sm:px-6 min-h-16 flex items-center justify-between gap-4">
+    <header className="pg-topbar px-4 sm:px-6 min-h-[72px] flex items-center justify-between gap-4">
       <div className="pg-topbar-left flex items-center gap-3">
         <button
           type="button"
@@ -80,16 +96,16 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
           className="pg-topbar-icon-btn pg-topbar-menu-btn"
           aria-label="Open menu"
         >
-          <Menu size={20} />
+          <Menu size={20} aria-hidden="true" />
         </button>
         <BrandLogo to="/dashboard" size="sm" className="pg-topbar-brand-sm" />
         <BrandLogo to="/dashboard" size="md" className="pg-topbar-brand-md" />
-        {title && <span className="pg-topbar-page-title !text-[var(--text-1)] font-bold text-sm tracking-tight">{title}</span>}
+        {title && <span className="pg-topbar-page-title !text-[var(--ink)] font-bold">{title}</span>}
       </div>
 
       <div className="pg-topbar-search-wrap flex-1 max-w-md mx-2">
-        <label className="pg-topbar-search relative block" htmlFor="pg-global-search">
-          <Search size={16} className="pg-topbar-search-icon" aria-hidden="true" />
+        <label className="pg-topbar-search relative" htmlFor="pg-global-search">
+          <Search size={18} className="pg-topbar-search-icon" aria-hidden="true" />
           <input
             id="pg-global-search"
             type="search"
@@ -109,7 +125,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
         {open && (
           <div className="pg-topbar-search-results" role="listbox">
             {results.length === 0 ? (
-              <p className="pg-topbar-search-empty">No matching pages. Try “rules” or “billing”.</p>
+              <p className="pg-topbar-search-empty">No matching pages. Try “automations” or “plan”.</p>
             ) : (
               results.map(({ label, href, icon: Icon }) => (
                 <button
@@ -118,7 +134,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
                   className="pg-topbar-search-item"
                   onMouseDown={() => go(href)}
                 >
-                  <Icon size={16} className="text-violet-500 dark:text-cyan-300 shrink-0" aria-hidden="true" />
+                  <Icon size={18} className="text-[var(--blue)] shrink-0" aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               ))
@@ -128,97 +144,79 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title }) => {
       </div>
 
       <div className="pg-topbar-right flex items-center gap-3">
-        {/* Dark / Light Theme Toggle */}
-        <ThemeToggle />
-
         <Link to="/support" className="pg-topbar-icon-btn" aria-label="Open support">
-          <CircleHelp size={19} />
+          <CircleHelp size={20} aria-hidden="true" />
         </Link>
 
-        {/* User Profile Photo Avatar Dropdown Button */}
         <div className="relative" ref={userMenuRef}>
           <button
+            type="button"
             onClick={() => setShowUserMenu(!showUserMenu)}
-            aria-label="User account menu"
+            aria-label="Profile menu"
             aria-expanded={showUserMenu}
-            className="flex items-center gap-2 cursor-pointer min-h-[44px] rounded-full px-1 border border-transparent hover:border-[var(--glass-border)] hover:bg-[var(--glass-bg)] transition-all"
+            aria-haspopup="menu"
+            className="flex items-center gap-2 cursor-pointer min-h-[44px] rounded-[14px] px-1 hover:bg-[var(--grey-tint)] transition-colors"
           >
-            <div className="w-10 h-10 rounded-full border-2 border-violet-400/50 hover:border-pink-400 transition-all cursor-pointer overflow-hidden flex items-center justify-center bg-[var(--glass-bg)] shrink-0 shadow-[0_0_16px_rgba(124,58,237,0.35)]">
+            <span className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center bg-[var(--blue)] shrink-0">
               {avatarUrl ? (
-                <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full bg-gradient-to-tr from-violet-600 via-pink-500 to-cyan-500 flex items-center justify-center text-white text-xs font-bold uppercase tracking-tight">
+                <span className="text-white text-[15px] font-bold uppercase" aria-hidden="true">
                   {initials}
-                </div>
+                </span>
               )}
-            </div>
-            <ChevronDown size={14} className="text-[var(--text-3)] hidden sm:block" aria-hidden="true" />
+            </span>
+            <ChevronDown size={16} className="text-[var(--ink-soft)] hidden sm:block" aria-hidden="true" />
           </button>
 
           {showUserMenu && (
-            <div className="glass-strong absolute right-0 mt-3 w-64 !rounded-3xl p-2 z-50 animate-scale-in space-y-1">
-              <div className="px-3.5 py-3 border-b border-[var(--glass-border)]">
+            <div role="menu" className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-32px)] rounded-[22px] bg-[var(--white)] border border-[var(--line)] shadow-modal p-2 z-50 animate-fade-in">
+              <div className="px-3 py-3 border-b border-[var(--line)]">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-sm font-bold text-[var(--text-1)] truncate">{displayName}</span>
-                  <span className="chip chip-active !min-h-[26px] !px-2.5 !text-[11px]">
-                    <Sparkles className="w-2.5 h-2.5" />
-                    {planLabel}
-                  </span>
+                  <span className="font-bold text-[var(--ink)] truncate">{displayName}</span>
+                  <span className="pg-plan-chip">{planLabel}</span>
                 </div>
-                <div className="text-xs text-[var(--text-2)] truncate">{user?.email}</div>
+                <div className="text-[15px] text-[var(--ink-soft)] truncate">{user?.email}</div>
               </div>
 
-              <button
-                onClick={() => {
-                  setShowUserMenu(false);
-                  navigate('/settings/profile');
-                }}
-                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
-              >
-                <User className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+              <button type="button" role="menuitem" onClick={() => goTo('/billing')} className="pg-menu-item">
+                <CreditCard className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
+                <span>Plan</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => goTo('/connect')} className="pg-menu-item">
+                <Camera className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
+                <span>Instagram</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => goTo('/analytics')} className="pg-menu-item">
+                <BarChart2 className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
+                <span>Results</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => goTo('/contacts')} className="pg-menu-item">
+                <Users className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
+                <span>People</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => goTo('/settings/profile')} className="pg-menu-item">
+                <User className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
                 <span>Profile</span>
               </button>
-
-              <button
-                onClick={() => {
-                  setShowUserMenu(false);
-                  navigate('/connect');
-                }}
-                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
-              >
-                <Share2 className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
-                <span>Connect Instagram</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowUserMenu(false);
-                  navigate('/billing');
-                }}
-                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
-              >
-                <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                <span>Plan Status ({planLabel})</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowUserMenu(false);
-                  navigate('/settings');
-                }}
-                className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--glass-bg)] flex items-center gap-2.5 cursor-pointer transition-colors"
-              >
-                <Settings className="w-4 h-4 text-violet-500 dark:text-violet-400" />
+              <button type="button" role="menuitem" onClick={() => goTo('/settings')} className="pg-menu-item">
+                <Settings className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
                 <span>Settings</span>
               </button>
+              <button type="button" role="menuitem" onClick={() => goTo('/support')} className="pg-menu-item">
+                <LifeBuoy className="w-5 h-5 text-[var(--blue)]" aria-hidden="true" />
+                <span>Support</span>
+              </button>
 
-              <div className="pt-1 border-t border-[var(--glass-border)]">
+              <div className="pt-1 border-t border-[var(--line)]">
                 <button
-                  onClick={() => { void logout().catch(() => window.alert('Sign out failed. Please check your connection and try again.')); }}
-                  className="w-full text-left px-3 min-h-[44px] py-2.5 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2.5 cursor-pointer"
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { void logout().catch(() => window.alert('Log out failed. Please check your connection and try again.')); }}
+                  className="pg-menu-item pg-menu-item-danger font-bold"
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
+                  <LogOut className="w-5 h-5" aria-hidden="true" />
+                  <span>Log out</span>
                 </button>
               </div>
             </div>

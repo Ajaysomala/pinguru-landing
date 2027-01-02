@@ -87,10 +87,9 @@ export const AnalyticsPage: React.FC = () => {
       {/* Page header */}
       <div className="pgc-an-head glass">
         <div>
-          <h1 className="page-title">Your results</h1>
+          <h1 className="page-title">Results</h1>
           <p className="page-subtitle">
-            How many automatic DMs PinGuru sent for you, and how many reached
-            people's inbox.
+DMs PinGuru sent for you, and how many reached people's inbox.
           </p>
         </div>
 
@@ -205,13 +204,13 @@ export const AnalyticsPage: React.FC = () => {
               </div>
               <h2>No DMs sent in the last {days} days</h2>
               <p>
-                Create your first flow to see results here. A flow is simple:
-                pick a keyword people comment — like LINK — and PinGuru sends
-                them your DM automatically.
+                Create your first automation to see results here. Pick a word
+                people comment — like LINK — and PinGuru sends them your DM
+                automatically.
               </p>
               <button type="button" onClick={() => navigate('/rules')} className="neon-btn">
                 <Plus size={17} aria-hidden="true" />
-                Create your first flow
+                Create your first automation
               </button>
             </section>
           ) : (
@@ -249,7 +248,7 @@ export const AnalyticsPage: React.FC = () => {
                     {activeDays} of {metrics.length}
                   </div>
                   <div className="pgc-insight-note">
-                    Days when at least one person triggered your keyword.
+                    Days when at least one person used your word.
                   </div>
                 </div>
               </div>

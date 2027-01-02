@@ -4,6 +4,7 @@ import { Mail, AlertCircle, CheckCircle, RefreshCw, ArrowRight, Check, Lock, Eye
 import { verifyEmailOtp, resendEmailOtp, getMe } from '../lib/api';
 import { useAuth } from '../App';
 import '../styles/auth.css';
+import '../styles/connect.css';
 import { storage } from '../lib/storage';
 import {
   getPendingRegistrationPassword,
@@ -134,7 +135,7 @@ const VerifyEmailPage: React.FC = () => {
   const progress = Math.min(100, Math.max(0, (otp.filter(Boolean).length / 6) * 100));
 
   return (
-    <div className="pgc-auth-centered pgc-page">
+    <div className="pgc-auth-centered pgc-page clear-auth">
       <div className="pgc-otp-card glass">
         <Link to="/" className="pgc-brand" style={{ justifyContent: 'center', marginBottom: 20 }}>
           <span className="pgc-brand-mark" aria-hidden="true">PG</span>

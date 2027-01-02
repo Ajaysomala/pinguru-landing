@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ListTree } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ThemeToggle } from '../ui/ThemeToggle';
 import '../../styles/landing.css';
 import '../../styles/legal.css';
 
@@ -83,7 +82,6 @@ export const LegalShell: React.FC<LegalShellProps> = ({ icon, title, lastUpdated
             <span className="landing-nav-logo-text">PinGuru</span>
           </Link>
           <div className="legal-nav-actions">
-            <ThemeToggle />
             <Link to="/" className="landing-nav-link">
               <ArrowLeft size={15} aria-hidden="true" /> Back to home
             </Link>

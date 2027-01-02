@@ -1,7 +1,5 @@
 import React from 'react';
-import { PencilLine, Trash2, Zap } from 'lucide-react';
 import type { Rule } from '../../lib/types';
-import { TRIGGER_LABELS } from '../../lib/types';
 
 interface RuleCardProps {
   rule: Rule;
@@ -16,6 +14,21 @@ interface RuleCardProps {
   style?: React.CSSProperties;
 }
 
+function triggerSentence(rule: Rule): string {
+  switch (rule.trigger_type) {
+    case 'comment':
+      return rule.any_comment_keyword
+        ? 'When someone comments any word on your post'
+        : 'When someone comments on your post';
+    case 'story_mention':
+      return 'When someone replies to your story';
+    case 'new_dm':
+      return 'When someone sends you any message';
+    default:
+      return 'When someone sends you a DM';
+  }
+}
+
 export const RuleCard: React.FC<RuleCardProps> = ({
   rule,
   isToggling = false,
@@ -28,78 +41,87 @@ export const RuleCard: React.FC<RuleCardProps> = ({
   onDelete,
   style,
 }) => {
+  const words = Array.isArray(rule.keywords) ? rule.keywords.filter(Boolean) : [];
   return (
-    <div className={`glass glass-hover rule-card ${rule.is_active ? '' : 'inactive'}`} style={style}>
-      <div className="rule-icon" aria-hidden="true">
-        <Zap size={16} />
-      </div>
-
-      <div className="rule-info">
-        <p className="rule-name">{rule.name}</p>
-        <div className="rule-meta">
-          <span className="chip">{TRIGGER_LABELS[rule.trigger_type]}</span>
-          {rule.keywords?.length > 0 && (
-            <span className="rule-keywords">
-              {rule.keywords.slice(0, 3).join(', ')}
-              {rule.keywords.length > 3 && ` +${rule.keywords.length - 3} more`}
-            </span>
-          )}
-          {rule.dm_count !== undefined && (
-            <span className="rule-dms">{rule.dm_count} DMs sent</span>
-          )}
-        </div>
-      </div>
-
-      <div className="rule-actions">
-        <button
-          type="button"
-          onClick={() => onEdit(rule)}
-          className="ghost-btn rule-card-icon-btn"
-          aria-label={`Edit rule ${rule.name}`}
-          title="Edit rule"
-        >
-          <PencilLine size={15} aria-hidden="true" />
-        </button>
-
+    <article
+      className={`pg-auto-card pg-auto-card-compact ${rule.is_active ? 'is-blue' : 'is-paused'}`}
+      style={style}
+    >
+      <div className="pg-auto-top">
+        <span className="pg-auto-word">
+          {words.length > 0
+            ? words[0]
+            : rule.trigger_type === 'comment' && rule.any_comment_keyword
+              ? 'Any word'
+              : rule.trigger_type === 'new_dm'
+                ? 'Any message'
+                : rule.trigger_type === 'story_mention'
+                  ? 'Story reply'
+                  : 'No word yet'}
+          {words.length > 1 && <span className="pg-auto-word-more"> +{words.length - 1} more</span>}
+        </span>
         <button
           type="button"
           role="switch"
           aria-checked={rule.is_active}
-          aria-label={`${rule.is_active ? 'Pause' : 'Activate'} rule ${rule.name}`}
+          aria-label={`Automation ${rule.name}`}
           onClick={() => onToggle(rule)}
           disabled={isToggling}
-          className={`rule-switch ${rule.is_active ? 'on' : ''}`}
+          className={`pg-switch ${rule.is_active ? 'is-on' : ''}`}
         >
-          <span />
+          <span className="pg-switch-track" aria-hidden="true">
+            <span className="pg-switch-knob" />
+          </span>
         </button>
+      </div>
 
+      <div className="pg-auto-copy">
+        <h3>{rule.name}</h3>
+        <p>
+          {triggerSentence(rule)}
+          {words.length > 0 && <> and says {words.slice(0, 3).map((kw) => `“${kw}”`).join(', ')}</>}.
+        </p>
+        <p className="pg-auto-state">
+          {rule.is_active ? 'On' : 'Paused'}
+          {rule.dm_count !== undefined && ` · ${rule.dm_count.toLocaleString('en-IN')} sent`}
+        </p>
+      </div>
+
+      <div className="pg-auto-actions">
+        <button
+          type="button"
+          onClick={() => onEdit(rule)}
+          className="pg-autos-btn is-plain"
+          aria-label={`Edit automation ${rule.name}`}
+        >
+          Edit
+        </button>
         {confirmingDelete ? (
-          <div className="rule-delete-confirm">
+          <>
             <button
               type="button"
               onClick={() => onDelete(rule.id)}
               disabled={isDeleting}
-              className="ghost-btn rule-delete-btn"
+              className="pg-autos-btn is-danger"
             >
               {isDeleting ? 'Deleting…' : 'Delete'}
             </button>
-            <button type="button" onClick={onCancelDelete} className="ghost-btn rule-cancel-btn">
+            <button type="button" onClick={onCancelDelete} className="pg-autos-btn is-plain">
               Cancel
             </button>
-          </div>
+          </>
         ) : (
           <button
             type="button"
             onClick={() => onRequestDelete(rule.id)}
-            className="ghost-btn rule-card-icon-btn is-danger"
-            aria-label={`Delete rule ${rule.name}`}
-            title="Delete rule"
+            className="pg-autos-btn is-danger-plain"
+            aria-label={`Delete automation ${rule.name}`}
           >
-            <Trash2 size={15} aria-hidden="true" />
+            Delete
           </button>
         )}
       </div>
-    </div>
+    </article>
   );
 };
 

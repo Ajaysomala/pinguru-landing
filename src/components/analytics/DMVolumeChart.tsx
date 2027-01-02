@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
 	Area,
@@ -22,26 +22,13 @@ interface DMVolumeChartProps {
 	onDaysChange?: (days: 7 | 30) => void;
 }
 
-/** Axis/grid colours that stay readable in both themes. */
-const useChartTheme = () => {
-	const read = () =>
-		typeof document !== 'undefined' &&
-		document.documentElement.getAttribute('data-theme') === 'light';
-	const [isLight, setIsLight] = useState<boolean>(read);
-
-	useEffect(() => {
-		const observer = new MutationObserver(() => setIsLight(read()));
-		observer.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme'],
-		});
-		return () => observer.disconnect();
-	}, []);
-
-	return {
-		tick: isLight ? '#3E4468' : '#B8BEDD',
-		grid: isLight ? 'rgba(80, 90, 180, 0.16)' : 'rgba(255, 255, 255, 0.10)',
-	};
+/** Clear-system chart colours: blue for sent, blue-mid for delivered. */
+const CHART = {
+	tick: '#434A6B',
+	grid: '#E3E7F4',
+	sent: '#1F3FE0',
+	sentFill: '#E9EEFF',
+	delivered: '#B9C7FF',
 };
 
 const formatDate = (value: string) => {
@@ -70,7 +57,6 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 	days,
 	onDaysChange,
 }) => {
-	const theme = useChartTheme();
 
 	return (
 		<div className="chart-card">
@@ -105,9 +91,9 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 						<div className="gated-icon">
 							<Lock size={22} />
 						</div>
-						<p className="gated-title">Detailed analytics is a paid feature</p>
+						<p className="gated-title">Detailed results are a paid feature</p>
 						<p className="gated-desc">
-							Upgrade to Starter or Pro to see your daily DM charts and delivery
+							Move to Starter or Pro to see your daily DM charts and delivery
 							rate.
 						</p>
 						<Link to="/billing" className="neon-btn">
@@ -125,11 +111,11 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 					<MessageSquare size={30} aria-hidden="true" />
 					<strong>No DMs sent in this period yet</strong>
 					<span>
-						When someone comments your keyword and PinGuru sends a DM, it will
+						When someone comments your word and PinGuru sends a DM, it will
 						show up here.
 					</span>
 					<Link to="/rules" className="neon-btn">
-						Create your first flow <ChevronRight size={15} />
+						Create your first automation <ChevronRight size={15} />
 					</Link>
 				</div>
 			) : (
@@ -140,30 +126,14 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 					>
 						<ResponsiveContainer width="100%" height={280}>
 							<AreaChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
-								<defs>
-									<linearGradient id="pgcSentStroke" x1="0" y1="0" x2="1" y2="0">
-										<stop offset="0%" stopColor="#7C3AED" />
-										<stop offset="55%" stopColor="#EC4899" />
-										<stop offset="100%" stopColor="#06B6D4" />
-									</linearGradient>
-									<linearGradient id="pgcSentFill" x1="0" y1="0" x2="0" y2="1">
-										<stop offset="0%" stopColor="#EC4899" stopOpacity={0.38} />
-										<stop offset="55%" stopColor="#7C3AED" stopOpacity={0.18} />
-										<stop offset="100%" stopColor="#06B6D4" stopOpacity={0.02} />
-									</linearGradient>
-									<linearGradient id="pgcDeliveredFill" x1="0" y1="0" x2="0" y2="1">
-										<stop offset="0%" stopColor="#22D3EE" stopOpacity={0.30} />
-										<stop offset="100%" stopColor="#22D3EE" stopOpacity={0.02} />
-									</linearGradient>
-								</defs>
-								<CartesianGrid
+										<CartesianGrid
 									strokeDasharray="3 6"
-									stroke={theme.grid}
+									stroke={CHART.grid}
 									vertical={false}
 								/>
 								<XAxis
 									dataKey="date"
-									tick={{ fontSize: 12, fill: theme.tick }}
+									tick={{ fontSize: 13, fill: CHART.tick }}
 									tickLine={false}
 									axisLine={false}
 									tickMargin={10}
@@ -171,7 +141,7 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 									tickFormatter={formatDate}
 								/>
 								<YAxis
-									tick={{ fontSize: 12, fill: theme.tick }}
+									tick={{ fontSize: 13, fill: CHART.tick }}
 									tickLine={false}
 									axisLine={false}
 									tickMargin={8}
@@ -181,33 +151,33 @@ export const DMVolumeChart: React.FC<DMVolumeChartProps> = ({
 										value: 'DMs per day',
 										angle: -90,
 										position: 'insideLeft',
-										fill: theme.tick,
-										fontSize: 12,
+										fill: CHART.tick,
+										fontSize: 13,
 									}}
 								/>
 								<Tooltip
 									content={<CustomTooltip />}
-									cursor={{ stroke: theme.grid, strokeWidth: 1 }}
+									cursor={{ stroke: CHART.grid, strokeWidth: 1 }}
 								/>
 								<Area
 									type="monotone"
 									dataKey="dms_sent"
 									name="DMs sent"
-									stroke="url(#pgcSentStroke)"
+									stroke={CHART.sent}
 									strokeWidth={3}
-									fill="url(#pgcSentFill)"
+									fill={CHART.sentFill}
 									dot={false}
-									activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#EC4899' }}
+									activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: CHART.sent }}
 								/>
 								<Area
 									type="monotone"
 									dataKey="success_count"
 									name="Delivered"
-									stroke="#22D3EE"
+									stroke={CHART.delivered}
 									strokeWidth={2.5}
-									fill="url(#pgcDeliveredFill)"
+									fill={CHART.delivered} fillOpacity={0.45}
 									dot={false}
-									activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#22D3EE' }}
+									activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: CHART.delivered }}
 								/>
 							</AreaChart>
 						</ResponsiveContainer>

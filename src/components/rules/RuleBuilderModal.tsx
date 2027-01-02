@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  AlertCircle, ArrowLeft, Check, X, RefreshCw, Lock,
-  Smartphone, Zap, MessageSquare, ArrowRight, Eye, EyeOff,
+  AlertCircle, Check, X, RefreshCw, Lock,
   Plus, Trash2, ExternalLink, Languages
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { createRule, getInstagramMedia, updateRule } from '../../lib/api';
 import type { InstagramMediaItem, Rule, RuleCreatePayload, TriggerType, RuleButton } from '../../lib/types';
 import { Modal } from '../ui/Modal';
@@ -22,16 +22,17 @@ interface RuleBuilderModalProps {
   seed?: RuleSeed | null;
 }
 
-const TRIGGER_OPTIONS: { value: TriggerType; label: string; desc: string; icon: React.ReactNode }[] = [
-  { value: 'keyword',       label: 'Keyword in DM',   desc: 'Someone DMs a word like “price” and gets your reply', icon: <MessageSquare size={16}/> },
-  { value: 'story_mention', label: 'Story Reply',     desc: 'Someone replies to or mentions your story', icon: <Zap size={16}/> },
-  { value: 'comment',       label: 'Comment on Post', desc: 'Someone comments on your post or reel, then gets a DM',   icon: <MessageSquare size={16}/> },
-  { value: 'new_dm',        label: 'Any New DM',      desc: 'Every new DM gets an instant first reply',             icon: <MessageSquare size={16}/> },
+const TRIGGER_OPTIONS: { value: TriggerType; label: string; desc: string }[] = [
+  { value: 'comment',       label: 'comments on my post',   desc: 'They comment on your post or reel, then get your DM.' },
+  { value: 'keyword',       label: 'sends me a DM',         desc: 'They DM you a word like “price” and get your reply.' },
+  { value: 'story_mention', label: 'replies to my story',   desc: 'They reply to or mention your story, then get your DM.' },
+  // new_dm runs on every new DM, not only the first one.
+  { value: 'new_dm',        label: 'sends me any message',  desc: 'Every message you receive gets this reply.' },
 ];
 
 const COMMENT_TARGET_OPTIONS = [
-  { value: 'specific', label: 'Specific Post', desc: 'Select from existing posts and reels' },
-  { value: 'any',      label: 'Any Post',      desc: 'Works on all posts and reels' },
+  { value: 'any',      label: 'Any post or reel',   desc: 'Works on all your posts and reels.' },
+  { value: 'specific', label: 'One post or reel',   desc: 'Pick one of your posts or reels.' },
 ] as const;
 
 const COMMENT_MEDIA_FILTERS = [
@@ -55,38 +56,38 @@ const RULE_GUIDES: Record<TriggerType, {
 }> = {
   keyword: {
     theme: 'keyword',
-    subtitle: 'Best for intent-based messages like pricing, delivery, or product questions.',
+    subtitle: 'Good for questions people ask again and again, like price or delivery.',
     cards: [
-      { title: 'How to set', desc: 'Add the exact words your audience sends, then write a focused DM reply with variable inserts.' },
-      { title: 'How to use', desc: 'Use this for recurring questions so replies are fast and consistent across all DMs.' },
-      { title: 'When to use', desc: 'Use when users ask specific questions where one clear automated answer works well.' },
+      { title: 'How to set it up', desc: 'Add the words people send you, then write the DM they get back.' },
+      { title: 'How to use it', desc: 'Use it for common questions so replies are fast and always the same.' },
+      { title: 'When to use it', desc: 'Use it when one clear answer works for everyone who asks.' },
     ],
   },
   story_mention: {
     theme: 'story',
-    subtitle: 'Ideal for fast follow-up when someone engages with your story content.',
+    subtitle: 'Good for a quick reply when someone reacts to your story.',
     cards: [
-      { title: 'How to set', desc: 'Choose Story Reply, then craft a short personalized DM that feels conversational and timely.' },
-      { title: 'How to use', desc: 'Use it to move story interactions into direct conversations with a clear next step.' },
-      { title: 'When to use', desc: 'Use during launches, offers, and content campaigns where story engagement is high.' },
+      { title: 'How to set it up', desc: 'Write a short, friendly DM. No word is needed.' },
+      { title: 'How to use it', desc: 'Move story replies into a real conversation with a clear next step.' },
+      { title: 'When to use it', desc: 'Use it during launches, offers and busy story days.' },
     ],
   },
   comment: {
     theme: 'comment',
-    subtitle: 'Perfect for converting post comments into private DM conversations.',
+    subtitle: 'Good for turning post comments into private DM conversations.',
     cards: [
-      { title: 'How to set', desc: 'Select Any Post or Specific Post, optionally add comment keywords, then create your DM response.' },
-      { title: 'How to use', desc: 'Use comment-triggered DMs to share links, details, or offers without cluttering comment threads.' },
-      { title: 'When to use', desc: 'Use when posts invite comments like LINK, PRICE, INFO, or giveaway participation.' },
+      { title: 'How to set it up', desc: 'Pick any post or one post, add your word, then write the DM.' },
+      { title: 'How to use it', desc: 'Share links and details in DM instead of cluttering the comments.' },
+      { title: 'When to use it', desc: 'Use it when your post asks people to comment LINK, PRICE or INFO.' },
     ],
   },
   new_dm: {
     theme: 'newdm',
-    subtitle: 'Great for instant first response so every incoming DM gets acknowledged immediately.',
+    subtitle: 'Good for a fast first reply, so every message gets an answer straight away.',
     cards: [
-      { title: 'How to set', desc: 'Write a warm first-touch message and include what users should do next.' },
-      { title: 'How to use', desc: 'Use as your default welcome flow before handing off to manual follow-up or another rule.' },
-      { title: 'When to use', desc: 'Use when speed matters and you want every new message to receive a reliable first reply.' },
+      { title: 'How to set it up', desc: 'Write a warm first message and say what they should do next.' },
+      { title: 'How to use it', desc: 'Use it as your welcome message before you reply yourself.' },
+      { title: 'When to use it', desc: 'Use it when speed matters and every message should get a reply.' },
     ],
   },
 };
@@ -94,7 +95,7 @@ const RULE_GUIDES: Record<TriggerType, {
 const TEMPLATE_VARIABLES = [
   { label: 'Name', token: '{{name}}', hint: 'Customer name' },
   { label: 'Username', token: '{{username}}', hint: 'Instagram handle' },
-  { label: 'Keyword', token: '{{keyword}}', hint: 'Matched phrase' },
+  { label: 'Word', token: '{{keyword}}', hint: 'The word they said' },
 ] as const;
 
 const PREVIEW_VALUES: Record<string, string> = {
@@ -134,21 +135,10 @@ function renderTemplate(template: string): string {
 function getErrorText(err: unknown): string {
   if (err instanceof Error && err.message) return err.message;
   if (typeof err === 'string') return err;
-  try { return JSON.stringify(err); } catch { return 'Failed to create rule'; }
+  try { return JSON.stringify(err); } catch { return 'Could not save this automation'; }
 }
 
-// ── Step heading ──────────────────────────────────────────────────
-const RbStepHeading: React.FC<{ step: number; title: string; desc: string }> = ({ step, title, desc }) => (
-  <div className="rb-step-heading">
-    <span className="rb-step-number" aria-hidden="true">{step}</span>
-    <div>
-      <h3 className="rb-step-title">{title}</h3>
-      <p className="rb-step-desc">{desc}</p>
-    </div>
-  </div>
-);
-
-// ── Phone Preview ────────────────────────────────────────────────
+// ── Live preview: what they will see ─────────────────────────────
 const PhonePreview: React.FC<{
   triggerType: TriggerType | null;
   template: string;
@@ -162,12 +152,13 @@ const PhonePreview: React.FC<{
   replyDelaySeconds?: number;
   publicCommentReplyEnabled?: boolean;
   publicCommentReplyTemplates?: string[];
+  askFollowBeforeDm?: boolean;
+  anyCommentKeyword?: boolean;
 }> = ({
   triggerType,
   template,
   keywords,
   attachmentUrl,
-  attachmentType: _attachmentType = 'image',
   dmButtons = [],
   captureEmailEnabled = false,
   emailCapturePrompt = '',
@@ -175,145 +166,105 @@ const PhonePreview: React.FC<{
   replyDelaySeconds = 0,
   publicCommentReplyEnabled = false,
   publicCommentReplyTemplates = [],
+  askFollowBeforeDm = false,
+  anyCommentKeyword = false,
 }) => {
   const preview = renderTemplate(template);
-  const inboundMsg = triggerType === 'keyword'
-    ? (keywords[0] ? `Hey! ${keywords[0]}` : 'Hey! price')
-    : triggerType === 'comment' ? 'Commented on your post'
-    : triggerType === 'story_mention' ? 'Mentioned you in their story'
-    : 'Sent you a message';
-
+  const where =
+    triggerType === 'comment'
+      ? 'On your post or reel'
+      : triggerType === 'story_mention'
+        ? 'On your story'
+        : 'In your DMs';
+  const said =
+    triggerType === 'new_dm'
+      ? 'Hi'
+      : triggerType === 'comment' && anyCommentKeyword
+        ? 'Any comment'
+        : keywords[0] || '…';
   const visibleButtons = dmButtons.filter((b) => b.title && b.title.trim().length > 0);
+  const publicReply = publicCommentReplyTemplates.map((t) => t.trim()).filter(Boolean)[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-      <div className="rb-preview-badge">
-        <Smartphone size={11} aria-hidden="true"/> LIVE PREVIEW
+    <section className="rb-preview" aria-labelledby="rb-preview-title">
+      <h2 id="rb-preview-title" className="rb-preview-title">What they will see</h2>
+
+      <div className="rb-preview-inbound">
+        <span className="rb-preview-where">{where}</span>
+        <div className="rb-bubble is-inbound">{said}</div>
       </div>
-      <div style={{ width:250,background:'#0F172A',borderRadius:36,padding:'12px 10px',border:'4px solid #1E293B',boxShadow:'0 20px 50px -10px rgba(15,23,42,0.25), 0 0 0 1px rgba(15,23,42,0.1)' }}>
-        <div style={{ width:56,height:5,background:'rgba(255,255,255,0.2)',borderRadius:3,margin:'0 auto 10px' }}/>
-        <div style={{ background:'#F8FAFC',borderRadius:20,overflow:'hidden' }}>
-          {/* Header */}
-          <div style={{ background:'white',padding:'9px 12px',display:'flex',alignItems:'center',gap:8,borderBottom:'1px solid #e4e6ea' }}>
-            <div style={{ width:26,height:26,borderRadius:'50%',background:'linear-gradient(135deg,#7C3AED,#DB2777)',flexShrink:0 }}/>
-            <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:'0.68rem',fontWeight:700,color:'#1c1e21',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' }}>@yourbrand</div>
-              <div style={{ fontSize:'0.58rem',color:'#10B981',fontWeight:600 }}>● PinGuru Automated</div>
-            </div>
-            {replyDelaySeconds > 0 && (
-              <span style={{ fontSize:'0.55rem',background:'rgba(124,58,237,0.1)',color:'#7C3AED',padding:'2px 5px',borderRadius:4,fontWeight:700 }}>
-                {replyDelaySeconds}s delay
+
+      {triggerType === 'comment' && publicCommentReplyEnabled && (
+        <div className="rb-preview-outbound">
+          <span className="rb-preview-where">Public reply</span>
+          <div className="rb-bubble is-public">
+            {publicReply || 'Thanks for your comment! Check your DM for details.'}
+            {publicCommentReplyTemplates.filter((t) => t.trim()).length > 1 && (
+              <span className="rb-preview-note">
+                {publicCommentReplyTemplates.filter((t) => t.trim()).length} versions take turns
               </span>
             )}
           </div>
-
-          <div style={{ padding:'12px 10px',display:'flex',flexDirection:'column',gap:8,minHeight:240 }}>
-            {/* Public Comment Reply Pill (if comment trigger) */}
-            {triggerType === 'comment' && publicCommentReplyEnabled && (
-              <div style={{ background:'#FFFFFF',border:'1px solid #E2E8F0',borderRadius:10,padding:'7px 9px',fontSize:'0.62rem',color:'#334155',boxShadow:'0 1px 2px rgba(0,0,0,0.04)' }}>
-                <div style={{ display:'flex',alignItems:'center',justifyContent:'space-between',color:'#7C3AED',fontWeight:700,fontSize:'0.58rem',marginBottom:2 }}>
-                  <span>💬 PUBLIC COMMENT REPLY</span>
-                  {publicCommentReplyTemplates.length > 1 && (
-                    <span style={{ color:'#059669',background:'#ECFDF5',padding:'1px 5px',borderRadius:4 }}>
-                      {publicCommentReplyTemplates.length} variations
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontStyle:'italic',color:'#1E293B',lineHeight:1.3 }}>
-                  "{publicCommentReplyTemplates[0] || 'Thanks for your comment! Check your DM for details.'}"
-                </div>
-              </div>
-            )}
-
-            {/* Inbound user message */}
-            <div style={{ background:'white',borderRadius:'12px 12px 12px 3px',padding:'8px 10px',fontSize:'0.68rem',color:'#1c1e21',boxShadow:'0 1px 3px rgba(0,0,0,0.08)',maxWidth:'80%',lineHeight:1.4 }}>
-              {inboundMsg}
-              <div style={{ fontSize:'0.55rem',color:'#65676B',marginTop:2 }}>{new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div>
-            </div>
-
-            {triggerType && (
-              <div style={{ display:'flex',alignItems:'center',gap:4,background:'rgba(124,58,237,0.08)',border:'1px solid rgba(124,58,237,0.15)',borderRadius:7,padding:'3px 8px',fontSize:'0.6rem',fontWeight:600,color:'#7C3AED',alignSelf:'center' }}>
-                <Zap size={8}/> Rule triggered: {TRIGGER_OPTIONS.find(t=>t.value===triggerType)?.label}
-              </div>
-            )}
-
-            {/* Lead / Email Capture Flow in DM */}
-            {captureEmailEnabled && (
-              <>
-                <div style={{ background:'linear-gradient(135deg,#7C3AED,#DB2777)',borderRadius:'12px 12px 3px 12px',padding:'7px 9px',fontSize:'0.65rem',color:'white',maxWidth:'88%',marginLeft:'auto',lineHeight:1.35 }}>
-                  {emailCapturePrompt || "What's the best email address to send your link to? 📩"}
-                </div>
-                <div style={{ background:'white',borderRadius:'12px 12px 12px 3px',padding:'6px 9px',fontSize:'0.65rem',color:'#1c1e21',boxShadow:'0 1px 3px rgba(0,0,0,0.08)',maxWidth:'75%',lineHeight:1.35 }}>
-                  alex@example.com
-                </div>
-                <div style={{ background:'linear-gradient(135deg,#7C3AED,#DB2777)',borderRadius:'12px 12px 3px 12px',padding:'7px 9px',fontSize:'0.65rem',color:'white',maxWidth:'88%',marginLeft:'auto',lineHeight:1.35 }}>
-                  {emailCaptureSuccessMessage || "Thanks! We've sent it to your email. 🎉"}
-                </div>
-              </>
-            )}
-
-            {/* Main Response DM */}
-            {template ? (
-              <div style={{ display:'flex',flexDirection:'column',maxWidth:'88%',marginLeft:'auto' }}>
-                <div style={{ background:'linear-gradient(135deg,#7C3AED,#DB2777)',borderRadius:visibleButtons.length>0?'12px 12px 3px 3px':'12px 12px 3px 12px',padding:'8px 10px',fontSize:'0.68rem',color:'white',lineHeight:1.4,whiteSpace:'pre-wrap',wordBreak:'break-word' }}>
-                  {preview}
-                  {attachmentUrl && (
-                    <div style={{ marginTop: 6, padding: '4px 6px', background: 'rgba(255,255,255,0.18)', borderRadius: 6, fontSize: '0.6rem', display: 'flex', alignItems: 'center', gap: 4, border: '1px solid rgba(255,255,255,0.25)' }}>
-                      <span>📷</span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 130 }}>Image Attachment</span>
-                    </div>
-                  )}
-                  <div style={{ fontSize:'0.55rem',color:'rgba(255,255,255,0.6)',marginTop:2,textAlign:'right' }}>{new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})} ✓✓</div>
-                </div>
-
-                {/* Interactive DM Buttons Stack */}
-                {visibleButtons.length > 0 && (
-                  <div style={{ display:'flex',flexDirection:'column',gap:2,marginTop:2 }}>
-                    {visibleButtons.map((btn, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          background:'white',
-                          color:'#2563EB',
-                          fontWeight:700,
-                          fontSize:'0.63rem',
-                          padding:'6px 8px',
-                          textAlign:'center',
-                          borderRadius: idx === visibleButtons.length - 1 ? '3px 3px 12px 12px' : 3,
-                          border:'1px solid #E2E8F0',
-                          boxShadow:'0 1px 2px rgba(0,0,0,0.05)',
-                          display:'flex',
-                          alignItems:'center',
-                          justifyContent:'center',
-                          gap:4,
-                          cursor:'pointer'
-                        }}
-                      >
-                        <span style={{ overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',maxWidth:150 }}>{btn.title}</span>
-                        <ExternalLink size={9} style={{ opacity:0.8,flexShrink:0 }}/>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div style={{ background:'rgba(0,0,0,0.04)',borderRadius:'12px 12px 3px 12px',padding:'8px 10px',fontSize:'0.67rem',color:'#94A3B8',maxWidth:'88%',marginLeft:'auto',lineHeight:1.4,fontStyle:'italic',border:'1.5px dashed #CBD5E1' }}>
-                Your reply will appear here as you type...
-              </div>
-            )}
-          </div>
         </div>
-      </div>
-      <div className="rb-preview-vars">
-        <div className="rb-preview-vars-title">Placeholders preview as</div>
-        {Object.entries(PREVIEW_VALUES).map(([key,val])=>(
-          <div key={key} className="rb-preview-var-row">
-            <code>{key}</code>
-            <span>→ "{val}"</span>
+      )}
+
+      {askFollowBeforeDm && (
+        <div className="rb-preview-outbound">
+          <span className="rb-preview-where">First, in the DM</span>
+          <div className="rb-bubble is-step">Follow me first, then tap “Done”.</div>
+        </div>
+      )}
+
+      {captureEmailEnabled && (
+        <>
+          <div className="rb-preview-outbound">
+            <span className="rb-preview-where">First, in the DM</span>
+            <div className="rb-bubble is-step">
+              {emailCapturePrompt || "What's the best email address to send your link to?"}
+            </div>
           </div>
-        ))}
+          <div className="rb-preview-inbound">
+            <div className="rb-bubble is-inbound">alex@example.com</div>
+          </div>
+          <div className="rb-preview-outbound">
+            <div className="rb-bubble is-step">
+              {emailCaptureSuccessMessage || "Thanks! We've sent it to your email."}
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className="rb-preview-outbound">
+        <span className="rb-preview-where">
+          Your DM{replyDelaySeconds > 0 ? ` · waits ${replyDelaySeconds}s` : ''}
+        </span>
+        {template ? (
+          <div className="rb-bubble is-dm">
+            <span className="rb-bubble-text">{preview}</span>
+            {attachmentUrl && <span className="rb-bubble-image">Image attached</span>}
+            {visibleButtons.map((btn, idx) => (
+              <span key={idx} className="rb-bubble-button">
+                {btn.title}
+                <ExternalLink size={14} aria-hidden="true" />
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="rb-bubble is-empty">Your DM will appear here as you type.</div>
+        )}
       </div>
-    </div>
+
+      <div className="rb-preview-vars">
+        <p>Inserts preview as:</p>
+        <ul>
+          {Object.entries(PREVIEW_VALUES).map(([key, val]) => (
+            <li key={key}>
+              <code>{key}</code> becomes “{val}”
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 };
 
@@ -327,10 +278,10 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   seed = null,
 }) => {
   const { user } = useAuth();
-  const [step, setStep] = useState<'choose'|'details'>('choose');
+  const [step, setStep] = useState<'choose'|'details'>('details');
   const [name, setName] = useState('');
-  const [triggerType, setTriggerType] = useState<TriggerType|null>(null);
-  const [commentTarget, setCommentTarget] = useState<(typeof COMMENT_TARGET_OPTIONS)[number]['value']>('specific');
+  const [triggerType, setTriggerType] = useState<TriggerType|null>('comment');
+  const [commentTarget, setCommentTarget] = useState<(typeof COMMENT_TARGET_OPTIONS)[number]['value']>('any');
   const [commentFilter, setCommentFilter] = useState<(typeof COMMENT_MEDIA_FILTERS)[number]['value']>('all');
   const [selectedMediaId, setSelectedMediaId] = useState<string>('');
   const [mediaItems, setMediaItems] = useState<InstagramMediaItem[]>([]);
@@ -338,7 +289,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaSource, setMediaSource] = useState<string | null>(null);
   const [mediaLimit, setMediaLimit] = useState(24);
-  const [anyCommentKeyword, setAnyCommentKeyword] = useState(true);
+  const [anyCommentKeyword, setAnyCommentKeyword] = useState(false);
   const [publicCommentReplyEnabled, setPublicCommentReplyEnabled] = useState(false);
   const [publicCommentReplyTemplate, setPublicCommentReplyTemplate] = useState('Thanks for your comment! Check your DM for details.');
   const [publicCommentReplyTemplates, setPublicCommentReplyTemplates] = useState<string[]>([
@@ -358,7 +309,8 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const [template, setTemplate] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showPreview, setShowPreview] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(false);
   const [matchMode, setMatchMode] = useState<'standard' | 'hinglish' | 'multilingual'>('standard');
   const [multilingualFlag, setMultilingualFlag] = useState(false);
 
@@ -367,6 +319,7 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   const isStarterOrPro = plan === 'starter' || plan === 'pro';
   const isPro = plan === 'pro';
   const kwInputRef = useRef<HTMLInputElement>(null);
+  const nameTouchedRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editing = Boolean(initialRule);
   // Keyword matching styles:
@@ -393,18 +346,26 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   useEffect(() => {
     if (!open) return;
 
-    setShowPreview(false);
+    setAttempted(false);
     setError('');
 
     if (!initialRule) {
       if (seed?.trigger_type) {
         setStep('details');
+        nameTouchedRef.current = Boolean(seed.name);
+        setExtrasOpen(Boolean(
+          seed.comment_target_type === 'specific' || seed.capture_email_enabled ||
+          seed.ask_follow_before_dm || seed.dm_attachment_url ||
+          seed.public_comment_reply_enabled || seed.reply_delay_seconds ||
+          (seed.dm_buttons && seed.dm_buttons.length > 1) ||
+          (seed.match_mode && seed.match_mode !== 'standard'),
+        ));
         setName(seed.name || '');
         setTriggerType(seed.trigger_type);
-        setCommentTarget(seed.comment_target_type ?? 'specific');
+        setCommentTarget(seed.comment_target_type ?? 'any');
         setCommentFilter(seed.comment_media_filter ?? 'all');
         setSelectedMediaId(seed.comment_media_id ?? '');
-        setAnyCommentKeyword(seed.any_comment_keyword ?? true);
+        setAnyCommentKeyword(seed.any_comment_keyword ?? !(seed.keywords && seed.keywords.length));
         setPublicCommentReplyEnabled(Boolean(seed.public_comment_reply_enabled));
         const seedCommentTemplates = Array.isArray(seed.public_comment_reply_templates) && seed.public_comment_reply_templates.length > 0
           ? seed.public_comment_reply_templates
@@ -427,15 +388,17 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
         return;
       }
 
-      setStep('choose');
+      setStep('details');
+      nameTouchedRef.current = false;
+      setExtrasOpen(false);
       setName('');
-      setTriggerType(null);
-      setCommentTarget('specific');
+      setTriggerType('comment');
+      setCommentTarget('any');
       setCommentFilter('all');
       setSelectedMediaId('');
       setMediaItems([]);
       setMediaLimit(24);
-      setAnyCommentKeyword(true);
+      setAnyCommentKeyword(false);
       setPublicCommentReplyEnabled(false);
       setPublicCommentReplyTemplate('Thanks for your comment! Check your DM for details.');
       setPublicCommentReplyTemplates(['Thanks for your comment! Check your DM for details.']);
@@ -456,12 +419,20 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     }
 
     setStep('details');
+    nameTouchedRef.current = true;
+    setExtrasOpen(Boolean(
+      initialRule.comment_target_type === 'specific' || initialRule.capture_email_enabled ||
+      initialRule.ask_follow_before_dm || initialRule.dm_attachment_url ||
+      initialRule.public_comment_reply_enabled || initialRule.reply_delay_seconds ||
+      (initialRule.dm_buttons && initialRule.dm_buttons.length > 1) ||
+      (initialRule.match_mode && initialRule.match_mode !== 'standard'),
+    ));
     setName(initialRule.name || '');
     setTriggerType(initialRule.trigger_type);
-    setCommentTarget(initialRule.comment_target_type ?? 'specific');
+    setCommentTarget(initialRule.comment_target_type ?? 'any');
     setCommentFilter(initialRule.comment_media_filter ?? 'all');
     setSelectedMediaId(initialRule.comment_media_id ?? '');
-    setAnyCommentKeyword(initialRule.any_comment_keyword ?? true);
+    setAnyCommentKeyword(initialRule.any_comment_keyword ?? !(initialRule.keywords && initialRule.keywords.length));
     setPublicCommentReplyEnabled(Boolean(initialRule.public_comment_reply_enabled));
     const initCommentTemplates = Array.isArray(initialRule.public_comment_reply_templates) && initialRule.public_comment_reply_templates.length > 0
       ? initialRule.public_comment_reply_templates
@@ -492,9 +463,10 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
   },[askFollowBeforeDm,captureEmailEnabled,dmAttachmentUrl,isPro,isStarterOrPro,publicCommentReplyEnabled,showAttachmentInput]);
 
   const reset=()=>{
-    setStep('choose');setName('');setTriggerType(null);setCommentTarget('specific');
+    setStep('details');nameTouchedRef.current=false;setExtrasOpen(false);setAttempted(false);
+    setName('');setTriggerType('comment');setCommentTarget('any');
     setCommentFilter('all');setSelectedMediaId('');setMediaItems([]);setMediaLimit(24);
-    setAnyCommentKeyword(true);setPublicCommentReplyEnabled(false);
+    setAnyCommentKeyword(false);setPublicCommentReplyEnabled(false);
     setPublicCommentReplyTemplate('Thanks for your comment! Check your DM for details.');
     setPublicCommentReplyTemplates(['Thanks for your comment! Check your DM for details.']);
     setDmButtons([]);
@@ -504,9 +476,14 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     setReplyDelaySeconds(0);
     setAskFollowBeforeDm(false);
     setDmAttachmentUrl('');setDmAttachmentType('image');setShowAttachmentInput(false);
-    setKeywords([]);setKwInput('');setTemplate('');setError('');setShowPreview(false);setMatchMode('standard');
+    setKeywords([]);setKwInput('');setTemplate('');setError('');setMatchMode('standard');
     setMediaError(null);setMediaSource(null);
   };
+
+  useEffect(() => {
+    if (editing || nameTouchedRef.current) return;
+    setName(keywords[0] ? `${keywords[0]} automation` : '');
+  }, [keywords, editing]);
 
   const fetchMedia = useCallback(async () => {
     setMediaLoading(true);
@@ -599,14 +576,20 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
   const lockBadge = (unlocked: boolean, tier: string) => {
     if (unlocked) return null;
-    return <span className="rb-lock-badge"><Lock size={9} aria-hidden="true" />{tier}</span>;
+    return (
+      <span className="rb-lock-badge">
+        <Lock size={13} aria-hidden="true" /> {tier} plan{' '}
+        <Link to="/billing" target="_blank" rel="noopener noreferrer">See plans</Link>
+      </span>
+    );
   };
 
+  const hasWord = keywords.length > 0 || kwInput.trim().length > 0;
   const canSubmit = (): boolean => {
     if (!triggerType || !template.trim()) return false;
-    if (triggerType === 'keyword' && keywords.length === 0) return false;
+    if (triggerType === 'keyword' && !hasWord) return false;
     if (triggerType === 'comment') {
-      if (!anyCommentKeyword && keywords.length === 0) return false;
+      if (!anyCommentKeyword && !hasWord) return false;
       if (commentTarget === 'specific') {
         if (mediaLoading || Boolean(mediaError) || mediaSource !== 'instagram' || mediaItems.length === 0 || !selectedMediaId) {
           return false;
@@ -618,18 +601,27 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
 
   const missingRequirements = (): string[] => {
     const missing: string[] = [];
-    if (!triggerType) missing.push('choose a trigger');
-    if (triggerType === 'keyword' && keywords.length === 0) missing.push('add at least one keyword');
-    if (triggerType === 'comment' && !anyCommentKeyword && keywords.length === 0) missing.push('add a keyword or enable any-comment');
-    if (triggerType === 'comment' && commentTarget === 'specific' && !selectedMediaId) missing.push('select a post or reel');
-    if (!template.trim()) missing.push('write the DM reply message');
+    if (!triggerType) missing.push('choose when this runs');
+    if (triggerType === 'keyword' && !hasWord) missing.push('add at least one word');
+    if (triggerType === 'comment' && !anyCommentKeyword && !hasWord) missing.push('add a word or turn on “Any word”');
+    if (triggerType === 'comment' && commentTarget === 'specific' && !selectedMediaId) missing.push('pick a post or reel');
+    if (!template.trim()) missing.push('write the DM they will receive');
     return missing;
   };
 
   const currentGuide = RULE_GUIDES[triggerType ?? 'keyword'];
 
   const handleSubmit=async()=>{
-    if(loading||!triggerType||!canSubmit()) return;
+    if(loading||!triggerType) return;
+    if(!canSubmit()){
+      setAttempted(true);
+      if(triggerType==='comment'&&commentTarget==='specific'&&!selectedMediaId) setExtrasOpen(true);
+      requestAnimationFrame(()=>{
+        if((triggerType==='keyword'||(triggerType==='comment'&&!anyCommentKeyword))&&keywords.length===0&&!kwInput.trim()) kwInputRef.current?.focus();
+        else if(!template.trim()) textareaRef.current?.focus();
+      });
+      return;
+    }
     setLoading(true); setError('');
     const cleanTemplates = publicCommentReplyTemplates.map(t => t.trim()).filter(Boolean);
     const validButtons = dmButtons
@@ -641,11 +633,13 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
       .filter(b => b.title.length > 0);
 
     const selectedItem = mediaItems.find(m => m.id === selectedMediaId);
+    const typedWords = kwInput.trim().toLowerCase().split(',').map(w => w.trim()).filter(Boolean);
+    const effectiveKeywords = [...keywords, ...typedWords.filter(w => !keywords.includes(w))];
 
     const payload:RuleCreatePayload={
-      name:name.trim()||`${TRIGGER_OPTIONS.find(t=>t.value===triggerType)?.label} Rule`,
+      name:name.trim()||(effectiveKeywords[0]?`${effectiveKeywords[0]} automation`:'New automation'),
       trigger_type:triggerType,
-      keywords:triggerType==='keyword'||(triggerType==='comment'&&!anyCommentKeyword)?keywords:[],
+      keywords:triggerType==='keyword'||(triggerType==='comment'&&!anyCommentKeyword)?effectiveKeywords:[],
       response_template:normalizeTemplateVariables(template.trim()),
       ...(triggerType==='comment'&&{
         comment_target_type:commentTarget,
@@ -709,760 +703,756 @@ export const RuleBuilderModal: React.FC<RuleBuilderModalProps> = ({
     reset();
   }, [onClose]);
 
-  return (
-    <Modal id="rule-builder-modal" open={open} onClose={handleModalClose} title={editing ? 'Edit Automation Rule' : (step==='choose'?'Create Automation Rule':'Configure Rule')} maxWidth={step==='details' ? 'max-w-5xl' : 'max-w-2xl'}>
+  const wordMissing =
+    attempted &&
+    !kwInput.trim() &&
+    ((triggerType === 'keyword' && keywords.length === 0) ||
+      (triggerType === 'comment' && !anyCommentKeyword && keywords.length === 0));
+  const dmMissing = attempted && !template.trim();
+  const mediaMissing =
+    attempted &&
+    triggerType === 'comment' &&
+    commentTarget === 'specific' &&
+    (!selectedMediaId || mediaLoading || Boolean(mediaError) || mediaSource !== 'instagram' || mediaItems.length === 0);
 
-      {/* STEP 1 */}
-      {step==='choose'&&(
-        <div className="rb-root rb-choose">
-          <p className="rb-choose-intro">What should start this automation? Pick one — you can change it later.</p>
-          <div className="rb-trigger-list">
-            {TRIGGER_OPTIONS.map(opt=>(
-              <button
-                key={opt.value}
-                type="button"
-                onClick={()=>{setTriggerType(opt.value);setStep('details');}}
-                className="glass glass-hover rb-trigger-option"
-              >
-                <div className="rb-trigger-option-icon">
-                  {opt.icon}
-                </div>
-                <div className="rb-trigger-option-copy">
-                  <div className="rb-trigger-option-title">
-                    {opt.label}
-                  </div>
-                  <div className="rb-trigger-option-desc">
-                    {opt.desc}
-                  </div>
-                </div>
-                <ArrowRight size={16} className="rb-trigger-option-arrow" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
+  const renderDmButtonFields = (btn: RuleButton, bIdx: number) => (
+    <div key={bIdx} className="rb-button-card">
+      <div className="rb-button-card-head">
+        <span>Link button {bIdx + 1}</span>
+        <button
+          type="button"
+          onClick={() => setDmButtons(dmButtons.filter((_, i) => i !== bIdx))}
+          className="rb-icon-btn is-danger"
+          aria-label={`Remove link button ${bIdx + 1}`}
+        >
+          <Trash2 size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="rb-button-fields">
+        <div>
+          <label className="rb-mini-label" htmlFor={`rb-button-title-${bIdx}`}>
+            Button words <span>{btn.title.length}/20</span>
+          </label>
+          <input
+            id={`rb-button-title-${bIdx}`}
+            type="text"
+            className="rb-input"
+            placeholder="e.g. Open link"
+            maxLength={20}
+            value={btn.title}
+            onChange={(e) => {
+              const updated = [...dmButtons];
+              updated[bIdx] = { ...updated[bIdx], title: e.target.value.slice(0, 20) };
+              setDmButtons(updated);
+            }}
+          />
         </div>
-      )}
+        <div>
+          <label className="rb-mini-label" htmlFor={`rb-button-url-${bIdx}`}>Link (https)</label>
+          <input
+            id={`rb-button-url-${bIdx}`}
+            type="url"
+            className="rb-input"
+            placeholder="https://yourshop.in/new"
+            value={btn.url || ''}
+            onChange={(e) => {
+              const updated = [...dmButtons];
+              updated[bIdx] = { ...updated[bIdx], url: e.target.value };
+              setDmButtons(updated);
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
 
-      {/* STEP 2 */}
-      {step==='details'&&(
-        <div className="rb-root">
-          {/* Mobile preview toggle */}
-          <div className="rb-preview-toggle-wrap">
-            <button type="button" className="rb-preview-toggle-btn" onClick={()=>setShowPreview(p=>!p)}>
-              {showPreview?<EyeOff size={14}/>:<Eye size={14}/>}
-              {showPreview?'Hide Preview':'Show Live Preview'}
-            </button>
-          </div>
+  const switchRow = (
+    label: React.ReactNode,
+    ariaLabel: string,
+    checked: boolean,
+    onToggle: () => void,
+    disabled = false,
+  ) => (
+    <div className="rb-switch-row">
+      <span className="rb-switch-label">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        onClick={onToggle}
+        className={`pg-switch ${checked ? 'is-on' : ''}`}
+      >
+        <span className="pg-switch-track" aria-hidden="true">
+          <span className="pg-switch-knob" />
+        </span>
+      </button>
+    </div>
+  );
 
-          {/* Mobile preview panel */}
-          {showPreview&&(
-            <div className="rb-preview-mobile">
-              <PhonePreview
-                triggerType={triggerType}
-                template={template}
-                keywords={keywords}
-                attachmentUrl={isPro&&showAttachmentInput?dmAttachmentUrl:''}
-                attachmentType={dmAttachmentType}
-                dmButtons={dmButtons}
-                captureEmailEnabled={captureEmailEnabled&&isStarterOrPro}
-                emailCapturePrompt={emailCapturePrompt}
-                emailCaptureSuccessMessage={emailCaptureSuccessMessage}
-                replyDelaySeconds={replyDelaySeconds}
-                publicCommentReplyEnabled={publicCommentReplyEnabled&&isPro}
-                publicCommentReplyTemplates={publicCommentReplyTemplates}
-              />
-            </div>
-          )}
-
-          <div className="rb-layout">
-            {/* Form */}
-            <div className="rb-form-col">
-              <button type="button" onClick={()=>setStep('choose')} className="rb-back-btn">
-                <ArrowLeft size={15} aria-hidden="true"/> Change trigger
-              </button>
-
-              <div className="chip chip-active rb-trigger-pill">
-                <Zap size={13} aria-hidden="true"/>{TRIGGER_OPTIONS.find(t=>t.value===triggerType)?.label}
+  return (
+    <Modal
+      id="rule-builder-modal"
+      open={open}
+      onClose={handleModalClose}
+      title={editing ? 'Edit automation' : 'New automation'}
+      maxWidth="max-w-6xl"
+    >
+      <div className="rb-root">
+        <div className="rb-layout">
+          <div className="rb-form-col">
+            <fieldset className="rb-sentence">
+              <legend>When someone</legend>
+              <div className="rb-trigger-pills">
+                {TRIGGER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={triggerType === opt.value}
+                    onClick={() => setTriggerType(opt.value)}
+                    className={`rb-trigger-pill ${triggerType === opt.value ? 'is-active' : ''}`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
+              <p className="rb-help">
+                {TRIGGER_OPTIONS.find((t) => t.value === triggerType)?.desc}
+              </p>
+            </fieldset>
 
-              <RbStepHeading step={1} title="When should this run?" desc="Name your flow and pick the keyword — the word people type to start it." />
-
-              {/* Rule Name */}
-              <div className="rb-field-shell">
-                <label className="label-text rb-label" htmlFor="rb-rule-name">Name this flow</label>
-                <input id="rb-rule-name" type="text" className="input-glass rb-input" placeholder="e.g. Reply to pricing inquiries" value={name} onChange={e=>setName(e.target.value)}/>
-              </div>
-
-              {/* Keywords */}
-              {triggerType==='keyword'&&(
-                <div className="rb-field-shell">
-                  <label className="label-text rb-label">Keywords <span className="rb-label-hint">Words that start this flow. Type one and tap Add, or press Enter.</span></label>
-                  <div className="keywords-input-wrapper">
-                    <div className="keywords-container" onClick={()=>kwInputRef.current?.focus()}>
-                      {keywords.map(kw=>(
-                        <span key={kw} className="keyword-tag">
-                          {kw}
-                          <button
-                            type="button"
-                            className="keyword-tag-remove"
-                            onClick={(e)=>{ e.stopPropagation(); removeKeyword(kw); }}
-                            aria-label={`Remove keyword ${kw}`}
-                          >
-                            <X size={12}/>
-                          </button>
-                        </span>
-                      ))}
-                      <input
-                        ref={kwInputRef}
-                        type="text"
-                        className="keywords-input"
-                        placeholder={keywords.length===0?'price, buy, order...':'Add keyword...'}
-                        value={kwInput}
-                        onChange={handleKwChange}
-                        onKeyDown={handleKwKeyDown}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="keyword-add-btn"
-                      onClick={(e)=>{ e.stopPropagation(); addKeyword(); }}
-                      disabled={!kwInput.trim()}
-                      aria-label="Add keyword"
-                    >
-                      <Plus size={15} />
-                      <span>Add</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Comment config */}
-              {triggerType==='comment'&&(
-                <div className="rb-field-shell">
-                  <label className="label-text rb-label">Which posts?</label>
-                  <div style={{ display:'flex',flexDirection:'column',gap:8,marginBottom:12 }}>
-                    {COMMENT_TARGET_OPTIONS.map(opt=>(
-                      <button key={opt.value} type="button" onClick={()=>setCommentTarget(opt.value)} className={`wizard-option ${commentTarget===opt.value?'active':''}`}>
-                        <span className="wizard-option-radio"><span/></span>
-                        <div><p className="wizard-option-title">{opt.label}</p><p className="wizard-option-desc">{opt.desc}</p></div>
-                      </button>
+            {(triggerType === 'keyword' || triggerType === 'comment') && (
+              <div className="rb-sentence">
+                <label htmlFor="rb-word-input" className="rb-sentence-label">and says</label>
+                <div className="rb-words-row">
+                  <div
+                    className={`rb-words ${wordMissing ? 'has-error' : ''}`}
+                    onClick={() => kwInputRef.current?.focus()}
+                  >
+                    {keywords.map((kw) => (
+                      <span key={kw} className="rb-word-chip">
+                        {kw}
+                        <button
+                          type="button"
+                          className="rb-word-remove"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeKeyword(kw);
+                          }}
+                          aria-label={`Remove word ${kw}`}
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      </span>
                     ))}
+                    <input
+                      id="rb-word-input"
+                      ref={kwInputRef}
+                      type="text"
+                      className="rb-words-input"
+                      placeholder={
+                        triggerType === 'comment' && anyCommentKeyword
+                          ? 'Any word'
+                          : keywords.length === 0
+                            ? 'LINK'
+                            : 'Add another word'
+                      }
+                      value={kwInput}
+                      disabled={triggerType === 'comment' && anyCommentKeyword}
+                      aria-describedby={wordMissing ? 'rb-word-error' : 'rb-word-help'}
+                      onChange={handleKwChange}
+                      onKeyDown={handleKwKeyDown}
+                    />
                   </div>
-                  {commentTarget==='specific'&&(
-                    <div style={{ marginBottom:12 }}>
-                      <div className="wizard-filter-row" style={{ marginBottom:10 }}>
-                        {COMMENT_MEDIA_FILTERS.map(f=>(<button key={f.value} type="button" className={`wizard-filter-pill ${commentFilter===f.value?'active':''}`} onClick={()=>setCommentFilter(f.value)}>{f.label}</button>))}
-                      </div>
-                      {mediaLoading ? (
-                        <div className="wizard-media-loading"><RefreshCw size={14} className="animate-spin"/> Loading Instagram posts...</div>
-                      ) : (mediaError || mediaSource !== 'instagram' || mediaItems.length === 0) ? (
-                        <div className="wizard-media-error-card">
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                            <AlertCircle size={18} className="rb-media-error-icon" aria-hidden="true" />
-                            <div>
-                              <p className="rb-media-error-title">
-                                {mediaError || "Couldn't load your Instagram posts. Reconnect your Instagram account or try again."}
-                              </p>
-                              <p className="rb-media-error-sub">
-                                A verified Instagram connection is required to target a specific post.
-                              </p>
-                            </div>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-                            <button
-                              type="button"
-                              className="wizard-media-retry-btn"
-                              onClick={fetchMedia}
-                            >
-                              <RefreshCw size={13} />
-                              <span>Retry</span>
-                            </button>
-                            <a
-                              href="/connect"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="wizard-media-reconnect-link"
-                            >
-                              Reconnect Instagram <ExternalLink size={12} />
-                            </a>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="wizard-media-grid">
-                          {mediaItems.filter(item=>commentFilter==='all'||item.media_type===commentFilter).map(item=>{
-                            const thumbUrl = item.thumbnail_url || item.media_url;
-                            const isReel = item.media_type === 'reel';
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={()=>setSelectedMediaId(item.id)}
-                                className={`wizard-media-card ${selectedMediaId===item.id?'active':''}`}
-                                title={item.caption || (isReel ? 'Reel' : 'Post')}
-                              >
-                                <div className="wizard-media-thumb-container">
-                                  {thumbUrl ? (
-                                    <img
-                                      src={thumbUrl}
-                                      alt={item.caption || (isReel ? 'Reel' : 'Post')}
-                                      className="wizard-media-img"
-                                      referrerPolicy="no-referrer"
-                                      loading="lazy"
-                                      onError={(e)=>{
-                                        e.currentTarget.style.display = 'none';
-                                        const fb = e.currentTarget.parentElement?.querySelector('.wizard-media-fallback');
-                                        if (fb) (fb as HTMLElement).style.display = 'flex';
-                                      }}
-                                    />
-                                  ) : null}
-                                  <span
-                                    className={`wizard-media-thumb ${item.media_type} wizard-media-fallback`}
-                                    style={{ display: thumbUrl ? 'none' : 'flex' }}
-                                  >
-                                    {isReel ? '▶' : '▣'}
-                                  </span>
-                                  <span className="wizard-media-badge">
-                                    {isReel ? 'Reel' : 'Post'}
-                                  </span>
-                                </div>
-                                <span className="wizard-media-label" title={item.caption || (isReel ? 'Reel' : 'Post')}>
-                                  {item.caption
-                                    ? (item.caption.trim().length > 18 ? `${item.caption.trim().slice(0, 18)}...` : item.caption.trim())
-                                    : (isReel ? 'Reel' : 'Post')}
-                                </span>
-                              </button>
-                            );
-                          })}
-                          {mediaItems.filter(item=>commentFilter==='all'||item.media_type===commentFilter).length === 0 && (
-                            <div className="rb-media-none">
-                              No {commentFilter === 'all' ? 'posts or reels' : commentFilter + 's'} found.
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <div className="wizard-toggle-row compact">
-                    <span>Any keyword</span>
-                    <button type="button" onClick={()=>setAnyCommentKeyword(p=>!p)} className={`wizard-switch ${anyCommentKeyword?'on':''}`}><span/></button>
-                  </div>
-                  {!anyCommentKeyword&&(
-                    <div className="keywords-input-wrapper" style={{ marginTop:10 }}>
-                      <div className="keywords-container" onClick={()=>kwInputRef.current?.focus()}>
-                        {keywords.map(kw=>(
-                          <span key={kw} className="keyword-tag">
-                            {kw}
-                            <button
-                              type="button"
-                              className="keyword-tag-remove"
-                              onClick={(e)=>{ e.stopPropagation(); removeKeyword(kw); }}
-                              aria-label={`Remove keyword ${kw}`}
-                            >
-                              <X size={12}/>
-                            </button>
-                          </span>
-                        ))}
-                        <input
-                          ref={kwInputRef}
-                          type="text"
-                          className="keywords-input"
-                          placeholder={keywords.length===0?'Type keyword and tap Add...':'Add keyword...'}
-                          value={kwInput}
-                          onChange={handleKwChange}
-                          onKeyDown={handleKwKeyDown}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="keyword-add-btn"
-                        onClick={(e)=>{ e.stopPropagation(); addKeyword(); }}
-                        disabled={!kwInput.trim()}
-                        aria-label="Add keyword"
-                      >
-                        <Plus size={15} />
-                        <span>Add</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Keyword matching style: Hinglish (Pro, live on the
-                  backend) and multilingual (only with the /plans flag) */}
-              {showMatchMode && (triggerType==='keyword' || (triggerType==='comment' && !anyCommentKeyword)) && (
-                <div className="rb-field-shell rb-match-mode" role="radiogroup" aria-label="Keyword matching style">
-                  <p className="label-text rb-label">
-                    <Languages size={14} aria-hidden="true" /> How should keywords match?
-                  </p>
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={matchMode==='standard'}
-                    onClick={()=>setMatchMode('standard')}
-                    className={`wizard-option ${matchMode==='standard'?'active':''}`}
+                    className="rb-add-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      addKeyword();
+                    }}
+                    disabled={!kwInput.trim() || (triggerType === 'comment' && anyCommentKeyword)}
                   >
-                    <span className="wizard-option-radio"><span/></span>
-                    <div>
-                      <p className="wizard-option-title">Standard matching</p>
-                      <p className="wizard-option-desc">Only the exact keywords you added above.</p>
-                    </div>
+                    <Plus size={16} aria-hidden="true" /> Add word
                   </button>
-                  {showHinglishOption && (
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={matchMode==='hinglish'}
-                      disabled={!isPro}
-                      onClick={()=>setMatchMode('hinglish')}
-                      className={`wizard-option ${matchMode==='hinglish'?'active':''}`}
-                    >
-                      <span className="wizard-option-radio"><span/></span>
-                      <div>
-                        <p className="wizard-option-title">Hinglish matching</p>
-                        <p className="wizard-option-desc">
-                          {isPro
-                            ? 'Also matches comments like “bhai link bhejo” or “price kya hai”, not just your exact keywords.'
-                            : 'This rule uses Hinglish matching, which needs the Pro plan. It keeps this setting unless you choose another option.'}
-                        </p>
-                      </div>
-                    </button>
-                  )}
-                  {showMultilingualOption && (
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={matchMode==='multilingual'}
-                      disabled={!multilingualFlag}
-                      onClick={()=>setMatchMode('multilingual')}
-                      className={`wizard-option ${matchMode==='multilingual'?'active':''}`}
-                    >
-                      <span className="wizard-option-radio"><span/></span>
-                      <div>
-                        <p className="wizard-option-title">Multilingual (Hinglish + Telugu/Tamil/Kannada/Malayalam)</p>
-                        <p className="wizard-option-desc">
-                          {multilingualFlag
-                            ? 'Matches comments like “link pampu” or “bhai link bhejo” too — in native script or Roman typing, the way your audience actually writes.'
-                            : 'This rule uses multilingual matching, which is not available right now. It keeps this setting unless you choose another option.'}
-                        </p>
-                      </div>
-                    </button>
-                  )}
                 </div>
-              )}
-
-              <RbStepHeading step={2} title="Your DM message" desc="This is what they receive. Watch it update live in the phone preview." />
-
-              {/* Response Template & Interactive DM Buttons */}
-              <div className="rb-field-shell rb-template-shell">
-                <label className="label-text rb-label" htmlFor="rb-dm-template">DM message</label>
-                <div className="rb-var-chips">
-                  <span style={{ fontSize:'0.75rem',color:'var(--pgd-text2)',flexShrink:0 }}>Quick inserts</span>
-                  {TEMPLATE_VARIABLES.map((variable)=>(
-                    <button
-                      key={variable.token}
-                      type="button"
-                      onClick={()=>insertVar(variable.token)}
-                      className="rb-var-chip"
-                      title={`Insert ${variable.token}`}
-                    >
-                      <span>{variable.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <p style={{ fontSize:'0.75rem', color:'var(--pgd-text2)', marginBottom: 8 }}>
-                  Tap a button to insert the full placeholder automatically.
-                </p>
-                <textarea id="rb-dm-template" ref={textareaRef} className="input-glass template-textarea" placeholder="Hi {{name}}! Thanks for reaching out. Here's what you need to know..." value={template} onChange={e=>setTemplate(e.target.value.slice(0, 1000))} rows={4} maxLength={1000}/>
-                <p style={{ fontSize:'0.75rem',color:'var(--pgd-text2)',textAlign:'right',marginTop:4 }}>{template.length} / 1000</p>
-
-                {/* Interactive DM Buttons Builder */}
-                <div style={{ marginTop: 14, borderTop: '1px dashed rgba(226, 232, 240, 0.9)', paddingTop: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--pgd-text1)' }}>
-                        Interactive DM Buttons
-                      </span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--pgd-text2)' }}>
-                        (Max 3 links)
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', fontWeight: 600 }}>
-                      {dmButtons.length}/3 buttons
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '0.73rem', color: 'var(--pgd-text2)', marginBottom: 10 }}>
-                    Add tappable link buttons under your DM — great for “Order now” or “See price”.
+                {wordMissing ? (
+                  <p id="rb-word-error" className="rb-field-error" role="alert">
+                    Add at least one word{triggerType === 'comment' ? ', or turn on “Any word” in More options' : ''}.
                   </p>
+                ) : (
+                  <p id="rb-word-help" className="rb-help">
+                    {triggerType === 'comment' && anyCommentKeyword
+                      ? 'Any comment starts this automation. Turn off “Any word” in More options to pick words.'
+                      : 'Type a word and tap Add word, or press Enter. You can add more than one.'}
+                  </p>
+                )}
+              </div>
+            )}
 
-                  {dmButtons.map((btn, bIdx) => (
-                    <div key={bIdx} className="rb-dm-button-card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--pgd-accent-text)' }}>Button #{bIdx + 1}</span>
-                        <button
-                          type="button"
-                          onClick={() => setDmButtons(dmButtons.filter((_, i) => i !== bIdx))}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', padding: '2px', minWidth: 44, minHeight: 44 }}
-                          aria-label={`Delete button ${bIdx + 1}`}
-                          title="Delete Button"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                      <div className="rb-button-fields">
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <label className="rb-mini-label">Button Title</label>
-                            <span style={{ fontSize: '0.65rem', color: btn.title.length >= 20 ? '#EF4444' : 'var(--pgd-text2)' }}>
-                              {btn.title.length}/20
-                            </span>
-                          </div>
-                          <input
-                            type="text"
-                            className="input-glass rb-input"
-                            placeholder="e.g. Claim Discount"
-                            maxLength={20}
-                            value={btn.title}
-                            onChange={(e) => {
-                              const updated = [...dmButtons];
-                              updated[bIdx] = { ...updated[bIdx], title: e.target.value.slice(0, 20) };
-                              setDmButtons(updated);
-                            }}
-                            
-                          />
-                        </div>
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <label className="rb-mini-label">Website URL (HTTPS)</label>
-                          </div>
-                          <input
-                            type="url"
-                            className="input-glass rb-input"
-                            placeholder="https://yourbrand.com/offer"
-                            value={btn.url || ''}
-                            onChange={(e) => {
-                              const updated = [...dmButtons];
-                              updated[bIdx] = { ...updated[bIdx], url: e.target.value };
-                              setDmButtons(updated);
-                            }}
-                            
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+            {triggerType === 'story_mention' && (
+              <p className="rb-sentence-note">
+                No word needed. Every story reply or mention gets this DM.
+              </p>
+            )}
+            {triggerType === 'new_dm' && (
+              <p className="rb-sentence-note">
+                No word needed. Every message you receive gets this reply.
+              </p>
+            )}
 
-                  {dmButtons.length < 3 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDmButtons([...dmButtons, { type: 'web_url', title: '', url: 'https://' }]);
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        color: 'var(--pgd-accent-text)',
-                        background: 'rgba(124, 58, 237, 0.06)',
-                        border: '1px dashed rgba(124, 58, 237, 0.3)',
-                        borderRadius: 8,
-                        padding: '7px 14px',
-                        cursor: 'pointer',
-                        marginTop: 2
-                      }}
-                    >
-                      <Plus size={14} /> Add Button ({3 - dmButtons.length} remaining)
-                    </button>
-                  )}
-                </div>
+            <div className="rb-sentence">
+              <label htmlFor="rb-dm-template" className="rb-sentence-label">send this DM</label>
+              <div className="rb-var-chips">
+                <span>Add to your DM:</span>
+                {TEMPLATE_VARIABLES.map((variable) => (
+                  <button
+                    key={variable.token}
+                    type="button"
+                    onClick={() => insertVar(variable.token)}
+                    className="rb-var-chip"
+                    title={`Insert ${variable.token} (${variable.hint})`}
+                  >
+                    {variable.label}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                id="rb-dm-template"
+                ref={textareaRef}
+                className={`rb-textarea ${dmMissing ? 'has-error' : ''}`}
+                placeholder="Hi {{name}}! Here is the link you asked for."
+                value={template}
+                aria-describedby={dmMissing ? 'rb-dm-error' : undefined}
+                onChange={(e) => setTemplate(e.target.value.slice(0, 1000))}
+                rows={4}
+                maxLength={1000}
+              />
+              <div className="rb-dm-meta">
+                {dmMissing ? (
+                  <p id="rb-dm-error" className="rb-field-error" role="alert">
+                    Write the DM they will receive.
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <span>{template.length} / 1000</span>
               </div>
 
-              {/* Multi-Comment Rotation Pool (Anti-Spam) */}
-              {triggerType==='comment'&&(
-                <div className="rb-field-shell" style={{ marginBottom:14 }}>
-                  <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Also reply publicly under the comment {lockBadge(isPro,'pro')}</span>
-                    <button type="button" role="switch" aria-checked={publicCommentReplyEnabled} aria-label="Public comment reply" onClick={()=>isPro&&setPublicCommentReplyEnabled(p=>!p)} className={`wizard-switch ${publicCommentReplyEnabled?'on':''}`} disabled={!isPro}><span/></button>
-                  </div>
-                  {publicCommentReplyEnabled&&(
-                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--pgd-text2)' }}>
-                          Reply Variations (Anti-Spam Rotation Pool)
-                        </span>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)' }}>
-                          {publicCommentReplyTemplates.length}/5 variations
-                        </span>
-                      </div>
-                      <p style={{ fontSize: '0.73rem', color: 'var(--pgd-text2)', margin: 0 }}>
-                        PinGuru rotates through these versions so every commenter gets a slightly different reply — that keeps Instagram from flagging you as spam.
-                      </p>
+              <div className="rb-main-link">
+                {dmButtons.length === 0 ? (
+                  <button
+                    type="button"
+                    className="rb-add-btn"
+                    onClick={() => setDmButtons([{ type: 'web_url', title: 'Open link', url: 'https://' }])}
+                  >
+                    <Plus size={16} aria-hidden="true" /> Add a link button
+                  </button>
+                ) : (
+                  renderDmButtonFields(dmButtons[0], 0)
+                )}
+              </div>
+            </div>
 
-                      {publicCommentReplyTemplates.map((reply, idx) => (
-                        <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--pgd-accent-text)', width: 22, textAlign: 'center' }}>
-                            #{idx + 1}
-                          </span>
-                          <input
-                            type="text"
-                            className="input-glass rb-input"
-                            placeholder="e.g. Sent you a DM! Check your requests 📩"
-                            value={reply}
-                            onChange={(e) => {
-                              const updated = [...publicCommentReplyTemplates];
-                              updated[idx] = e.target.value;
-                              setPublicCommentReplyTemplates(updated);
-                            }}
-                            style={{ flex: 1 }}
-                          />
-                          {publicCommentReplyTemplates.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPublicCommentReplyTemplates(publicCommentReplyTemplates.filter((_, i) => i !== idx));
-                              }}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', padding: '6px' }}
-                              title="Remove variation"
-                            >
-                              <X size={14} />
-                            </button>
-                          )}
-                        </div>
-                      ))}
-
-                      {publicCommentReplyTemplates.length < 5 && (
+            <details
+              className="rb-extras"
+              open={extrasOpen}
+              onToggle={(e) => setExtrasOpen((e.target as HTMLDetailsElement).open)}
+            >
+              <summary>
+                <span>More options</span>
+                <span className="rb-extras-hint">Post, public reply, follow, email, delay and more</span>
+              </summary>
+              <div className="rb-extras-body">
+                {triggerType === 'comment' && (
+                  <section className="rb-extra" aria-labelledby="rb-extra-post">
+                    <h3 id="rb-extra-post">Which post or reel?</h3>
+                    <div className="rb-option-list">
+                      {COMMENT_TARGET_OPTIONS.map((opt) => (
                         <button
+                          key={opt.value}
                           type="button"
-                          onClick={() => {
-                            setPublicCommentReplyTemplates([...publicCommentReplyTemplates, '']);
-                          }}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            color: 'var(--pgd-accent-text)',
-                            background: 'rgba(124, 58, 237, 0.06)',
-                            border: '1px dashed rgba(124, 58, 237, 0.3)',
-                            borderRadius: 8,
-                            padding: '6px 12px',
-                            cursor: 'pointer',
-                            alignSelf: 'flex-start',
-                            marginTop: 2,
-                          }}
+                          aria-pressed={commentTarget === opt.value}
+                          onClick={() => setCommentTarget(opt.value)}
+                          className={`rb-option ${commentTarget === opt.value ? 'is-active' : ''}`}
                         >
-                          <Plus size={13} /> Add Reply Variation
+                          <span className="rb-option-title">{opt.label}</span>
+                          <span className="rb-option-desc">{opt.desc}</span>
                         </button>
-                      )}
+                      ))}
                     </div>
-                  )}
-                </div>
-              )}
+                    {commentTarget === 'specific' && (
+                      <div className="rb-media">
+                        <div className="rb-filter-pills" role="group" aria-label="Show posts or reels">
+                          {COMMENT_MEDIA_FILTERS.map((f) => (
+                            <button
+                              key={f.value}
+                              type="button"
+                              aria-pressed={commentFilter === f.value}
+                              className={`rb-filter-pill ${commentFilter === f.value ? 'is-active' : ''}`}
+                              onClick={() => setCommentFilter(f.value)}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                        {mediaLoading ? (
+                          <p className="rb-help" role="status">
+                            <RefreshCw size={15} className="animate-spin" aria-hidden="true" /> Loading your Instagram posts…
+                          </p>
+                        ) : mediaError || mediaSource !== 'instagram' || mediaItems.length === 0 ? (
+                          <div className="rb-media-error" role="alert">
+                            <p>
+                              <AlertCircle size={18} aria-hidden="true" />{' '}
+                              {mediaError || "Couldn't load your Instagram posts. Reconnect your Instagram account or try again."}
+                            </p>
+                            <p className="rb-help">
+                              A connected Instagram account is needed to pick one post or reel.
+                              You can also choose “Any post or reel” above.
+                            </p>
+                            <div className="rb-media-error-actions">
+                              <button type="button" className="rb-add-btn" onClick={fetchMedia}>
+                                <RefreshCw size={15} aria-hidden="true" /> Try again
+                              </button>
+                              <a href="/connect" target="_blank" rel="noopener noreferrer">
+                                Reconnect Instagram <ExternalLink size={14} aria-hidden="true" />
+                              </a>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="rb-media-grid">
+                            {mediaItems
+                              .filter((item) => commentFilter === 'all' || item.media_type === commentFilter)
+                              .map((item) => {
+                                const thumbUrl = item.thumbnail_url || item.media_url;
+                                const isReel = item.media_type === 'reel';
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    aria-pressed={selectedMediaId === item.id}
+                                    onClick={() => setSelectedMediaId(item.id)}
+                                    className={`rb-media-card ${selectedMediaId === item.id ? 'is-active' : ''}`}
+                                    title={item.caption || (isReel ? 'Reel' : 'Post')}
+                                  >
+                                    <span className="rb-media-thumb">
+                                      {thumbUrl ? (
+                                        <img
+                                          src={thumbUrl}
+                                          alt=""
+                                          referrerPolicy="no-referrer"
+                                          loading="lazy"
+                                          onError={(e) => {
+                                            e.currentTarget.style.display = 'none';
+                                            const fb = e.currentTarget.parentElement?.querySelector('.rb-media-fallback');
+                                            if (fb) (fb as HTMLElement).style.display = 'grid';
+                                          }}
+                                        />
+                                      ) : null}
+                                      <span
+                                        className="rb-media-fallback"
+                                        style={{ display: thumbUrl ? 'none' : 'grid' }}
+                                        aria-hidden="true"
+                                      >
+                                        {isReel ? 'Reel' : 'Post'}
+                                      </span>
+                                      <span className="rb-media-badge">{isReel ? 'Reel' : 'Post'}</span>
+                                    </span>
+                                    <span className="rb-media-label">
+                                      {item.caption
+                                        ? item.caption.trim().length > 18
+                                          ? `${item.caption.trim().slice(0, 18)}…`
+                                          : item.caption.trim()
+                                        : isReel
+                                          ? 'Reel'
+                                          : 'Post'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            {mediaItems.filter(
+                              (item) => commentFilter === 'all' || item.media_type === commentFilter,
+                            ).length === 0 && (
+                              <p className="rb-help">
+                                No {commentFilter === 'all' ? 'posts or reels' : `${commentFilter}s`} found.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {mediaMissing && (
+                          <p className="rb-field-error" role="alert">
+                            Pick a post or reel, or choose “Any post or reel”.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {switchRow(
+                      'Any word',
+                      'Any word in the comment starts this automation',
+                      anyCommentKeyword,
+                      () => setAnyCommentKeyword((p) => !p),
+                    )}
+                    <p className="rb-help">
+                      On: every comment gets the DM. Off: only comments with your word.
+                    </p>
+                  </section>
+                )}
 
-              <RbStepHeading step={3} title="Options" desc="Optional extras. Everything here can stay off and the flow still works." />
-
-              {/* Toggles */}
-              <div className="rb-field-shell rb-options-shell">
-                {/* Ask to follow */}
-                <div>
-                  <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Ask to follow before sending the DM {lockBadge(isStarterOrPro,'starter')}</span>
-                    <button type="button" onClick={()=>isStarterOrPro&&setAskFollowBeforeDm(p=>!p)} className={`wizard-switch ${askFollowBeforeDm?'on':''}`} disabled={!isStarterOrPro} role="switch" aria-checked={askFollowBeforeDm} aria-label="Ask to follow before sending the DM"><span/></button>
-                  </div>
-                  <p className="help-text rb-toggle-help">
-                    People who don&apos;t follow you yet get a friendly “follow first” message,
-                    and your DM unlocks once they follow. Great for growing followers from reels.
+                <section className="rb-extra" aria-labelledby="rb-extra-buttons">
+                  <h3 id="rb-extra-buttons">More link buttons</h3>
+                  <p className="rb-help">
+                    Up to 3 link buttons can sit under your DM. You have {dmButtons.length} of 3.
                   </p>
-                </div>
-
-                {/* In-DM Lead / Email Capture Toggle */}
-                <div style={{ borderTop: '1px solid rgba(226,232,240,0.8)', paddingTop: 10 }}>
-                  <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Collect email before sending your link {lockBadge(isStarterOrPro,'starter')}</span>
+                  {dmButtons.slice(1).map((btn, i) => renderDmButtonFields(btn, i + 1))}
+                  {dmButtons.length > 0 && dmButtons.length < 3 && (
                     <button
                       type="button"
-                      onClick={() => isStarterOrPro && setCaptureEmailEnabled(p => !p)}
-                      className={`wizard-switch ${captureEmailEnabled && isStarterOrPro ? 'on' : ''}`}
-                      disabled={!isStarterOrPro}
-                      role="switch" aria-checked={captureEmailEnabled} aria-label="Capture email before DM"
+                      className="rb-add-btn"
+                      onClick={() =>
+                        setDmButtons([...dmButtons, { type: 'web_url', title: '', url: 'https://' }])
+                      }
                     >
-                      <span />
+                      <Plus size={16} aria-hidden="true" /> Add another link button ({3 - dmButtons.length} left)
                     </button>
-                  </div>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', marginTop: 3 }}>
-                    PinGuru asks for their email inside the DM first, saves it to your Contacts, then sends your link or offer.
-                  </p>
+                  )}
+                  {dmButtons.length === 0 && (
+                    <p className="rb-help">Add the first link button under your DM above.</p>
+                  )}
+                </section>
 
+                {triggerType === 'comment' && (
+                  <section className="rb-extra" aria-labelledby="rb-extra-public">
+                    <h3 id="rb-extra-public" className="sr-only">Public reply</h3>
+                    {switchRow(
+                      <>Also reply to the comment {lockBadge(isPro, 'Pro')}</>,
+                      'Also reply to the comment',
+                      publicCommentReplyEnabled && isPro,
+                      () => isPro && setPublicCommentReplyEnabled((p) => !p),
+                      !isPro,
+                    )}
+                    <p className="rb-help">
+                      A public reply under their comment, as well as the DM.
+                    </p>
+                    {publicCommentReplyEnabled && isPro && (
+                      <div className="rb-public-replies">
+                        <p className="rb-help">
+                          Add up to 5 versions. PinGuru takes turns using them, so replies
+                          do not all look the same. ({publicCommentReplyTemplates.length}/5)
+                        </p>
+                        {publicCommentReplyTemplates.map((reply, idx) => (
+                          <div key={idx} className="rb-public-row">
+                            <label className="sr-only" htmlFor={`rb-public-reply-${idx}`}>
+                              Public reply version {idx + 1}
+                            </label>
+                            <input
+                              id={`rb-public-reply-${idx}`}
+                              type="text"
+                              className="rb-input"
+                              placeholder="e.g. Sent you a DM! Check your requests"
+                              value={reply}
+                              onChange={(e) => {
+                                const updated = [...publicCommentReplyTemplates];
+                                updated[idx] = e.target.value;
+                                setPublicCommentReplyTemplates(updated);
+                              }}
+                            />
+                            {publicCommentReplyTemplates.length > 1 && (
+                              <button
+                                type="button"
+                                className="rb-icon-btn"
+                                aria-label={`Remove public reply version ${idx + 1}`}
+                                onClick={() =>
+                                  setPublicCommentReplyTemplates(
+                                    publicCommentReplyTemplates.filter((_, i) => i !== idx),
+                                  )
+                                }
+                              >
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {publicCommentReplyTemplates.length < 5 && (
+                          <button
+                            type="button"
+                            className="rb-add-btn"
+                            onClick={() =>
+                              setPublicCommentReplyTemplates([...publicCommentReplyTemplates, ''])
+                            }
+                          >
+                            <Plus size={16} aria-hidden="true" /> Add another version
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                <section className="rb-extra" aria-labelledby="rb-extra-follow">
+                  <h3 id="rb-extra-follow" className="sr-only">Ask to follow first</h3>
+                  {switchRow(
+                    <>Ask them to follow first {lockBadge(isStarterOrPro, 'Starter')}</>,
+                    'Ask them to follow first',
+                    askFollowBeforeDm && isStarterOrPro,
+                    () => isStarterOrPro && setAskFollowBeforeDm((p) => !p),
+                    !isStarterOrPro,
+                  )}
+                  <p className="rb-help">
+                    People who do not follow you yet get a friendly “follow first”
+                    message, and your DM unlocks once they follow.
+                  </p>
+                </section>
+
+                <section className="rb-extra" aria-labelledby="rb-extra-email">
+                  <h3 id="rb-extra-email" className="sr-only">Ask for their email</h3>
+                  {switchRow(
+                    <>Ask for their email {lockBadge(isStarterOrPro, 'Starter')}</>,
+                    'Ask for their email',
+                    captureEmailEnabled && isStarterOrPro,
+                    () => isStarterOrPro && setCaptureEmailEnabled((p) => !p),
+                    !isStarterOrPro,
+                  )}
+                  <p className="rb-help">
+                    PinGuru asks for their email in the DM first, saves it to your
+                    People, then sends your DM.
+                  </p>
                   {captureEmailEnabled && isStarterOrPro && (
                     <div className="rb-capture-fields">
                       <div>
-                        <label className="rb-mini-label">
-                          Email Capture Prompt
+                        <label className="rb-mini-label" htmlFor="rb-email-prompt">
+                          Message asking for their email
                         </label>
                         <input
+                          id="rb-email-prompt"
                           type="text"
-                          className="input-glass rb-input"
-                          placeholder="What's the best email address to send your link to? 📩"
+                          className="rb-input"
+                          placeholder="What's the best email address to send your link to?"
                           value={emailCapturePrompt}
                           onChange={(e) => setEmailCapturePrompt(e.target.value)}
-                          
                         />
                       </div>
                       <div>
-                        <label className="rb-mini-label">
-                          Thank You / Confirmation Message
+                        <label className="rb-mini-label" htmlFor="rb-email-thanks">
+                          Message after they share it
                         </label>
                         <input
+                          id="rb-email-thanks"
                           type="text"
-                          className="input-glass rb-input"
-                          placeholder="Thanks! We've sent it to your email. 🎉"
+                          className="rb-input"
+                          placeholder="Thanks! We've sent it to your email."
                           value={emailCaptureSuccessMessage}
                           onChange={(e) => setEmailCaptureSuccessMessage(e.target.value)}
-                          
                         />
                       </div>
                     </div>
                   )}
-                </div>
+                </section>
 
-                {/* Reply Delay Selector */}
-                <div style={{ borderTop: '1px solid rgba(226,232,240,0.8)', paddingTop: 10 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span className="wizard-toggle-label">Wait before replying</span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--pgd-accent-text)' }}>
-                      {replyDelaySeconds === 0 ? '0s (Instant)' : `${replyDelaySeconds}s delay`}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }} role="group" aria-label="Reply delay">
+                <section className="rb-extra" aria-labelledby="rb-extra-delay">
+                  <h3 id="rb-extra-delay">Wait before replying</h3>
+                  <p className="rb-help">
+                    Now: {replyDelaySeconds === 0 ? 'straight away' : `wait ${replyDelaySeconds} seconds`}.
+                    A short pause can look more natural.
+                  </p>
+                  <div className="rb-filter-pills" role="group" aria-label="Wait before replying">
                     {[
-                      { sec: 0, label: '0s (Instant)' },
-                      { sec: 3, label: '3s (Safe)' },
-                      { sec: 5, label: '5s (Natural)' },
-                      { sec: 10, label: '10s (High Safety)' },
-                      { sec: 15, label: '15s (Max)' },
+                      { sec: 0, label: 'Straight away' },
+                      { sec: 3, label: '3 seconds' },
+                      { sec: 5, label: '5 seconds' },
+                      { sec: 10, label: '10 seconds' },
+                      { sec: 15, label: '15 seconds' },
                     ].map((opt) => (
                       <button
                         key={opt.sec}
                         type="button"
                         aria-pressed={replyDelaySeconds === opt.sec}
                         onClick={() => setReplyDelaySeconds(opt.sec)}
-                        className={`chip rb-delay-btn ${replyDelaySeconds === opt.sec ? 'chip-active' : ''}`}
+                        className={`rb-filter-pill ${replyDelaySeconds === opt.sec ? 'is-active' : ''}`}
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', marginTop: 6 }}>
-                    A short, human-like pause keeps Instagram from treating instant replies as spam.
-                  </p>
-                </div>
+                </section>
 
-                {/* Media Attachment */}
-                <div style={{ borderTop: '1px solid rgba(226,232,240,0.8)', paddingTop: 10 }}>
-                  <div className="wizard-toggle-row compact">
-                    <span className="wizard-toggle-label">Attach an image to the DM {lockBadge(isPro,'pro')}</span>
-                    <button
-                      type="button"
-                      onClick={() => isPro && setShowAttachmentInput(p => !p)}
-                      className={`wizard-switch ${showAttachmentInput && isPro ? 'on' : ''}`}
-                      disabled={!isPro}
-                      role="switch" aria-checked={showAttachmentInput && isPro} aria-label="Media attachment"
-                    >
-                      <span />
-                    </button>
-                  </div>
-
+                <section className="rb-extra" aria-labelledby="rb-extra-image">
+                  <h3 id="rb-extra-image" className="sr-only">Add an image</h3>
+                  {switchRow(
+                    <>Add an image to the DM {lockBadge(isPro, 'Pro')}</>,
+                    'Add an image to the DM',
+                    showAttachmentInput && isPro,
+                    () => isPro && setShowAttachmentInput((p) => !p),
+                    !isPro,
+                  )}
                   {showAttachmentInput && isPro && (
-                    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div>
-                        <label className="label-text rb-label" style={{ marginBottom: 6, fontSize: '0.78rem' }}>Image URL</label>
-                        <input
-                          type="url"
-                          className="input-glass rb-input"
-                          placeholder="https://example.com/assets/image.jpg"
-                          value={dmAttachmentUrl}
-                          onChange={(e) => setDmAttachmentUrl(e.target.value)}
-                        />
-                        <p style={{ fontSize: '0.72rem', color: 'var(--pgd-text2)', marginTop: 4 }}>
-                          Direct HTTPS image link attached to the automated DM. Meta's Instagram API only supports image attachments for comment replies.
-                        </p>
-                      </div>
+                    <div>
+                      <label className="rb-mini-label" htmlFor="rb-image-url">Image link (https)</label>
+                      <input
+                        id="rb-image-url"
+                        type="url"
+                        className="rb-input"
+                        placeholder="https://example.com/image.jpg"
+                        value={dmAttachmentUrl}
+                        onChange={(e) => setDmAttachmentUrl(e.target.value)}
+                      />
+                      <p className="rb-help">
+                        A direct https link to the image sent with your DM.
+                      </p>
                     </div>
                   )}
-                </div>
-              </div>
+                </section>
 
-              <div className={`rb-guide-shell rb-guide-${currentGuide.theme}`} style={{ marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <div style={{ width: 34, height: 34, borderRadius: 12, background: 'linear-gradient(135deg, rgba(124,58,237,0.1), rgba(219,39,119,0.08))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pgd-accent-text)' }}>
-                    <Zap size={15} />
+                {showMatchMode &&
+                  (triggerType === 'keyword' || (triggerType === 'comment' && !anyCommentKeyword)) && (
+                    <section className="rb-extra" aria-labelledby="rb-extra-match">
+                      <h3 id="rb-extra-match">
+                        <Languages size={17} aria-hidden="true" /> How the word matches
+                      </h3>
+                      <div className="rb-option-list" role="radiogroup" aria-label="How the word matches">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={matchMode === 'standard'}
+                          onClick={() => setMatchMode('standard')}
+                          className={`rb-option ${matchMode === 'standard' ? 'is-active' : ''}`}
+                        >
+                          <span className="rb-option-title">Exact word</span>
+                          <span className="rb-option-desc">Only the words you added above.</span>
+                        </button>
+                        {showHinglishOption && (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={matchMode === 'hinglish'}
+                            disabled={!isPro}
+                            onClick={() => setMatchMode('hinglish')}
+                            className={`rb-option ${matchMode === 'hinglish' ? 'is-active' : ''}`}
+                          >
+                            <span className="rb-option-title">
+                              Hinglish matching {lockBadge(isPro, 'Pro')}
+                            </span>
+                            <span className="rb-option-desc">
+                              {isPro
+                                ? 'Also matches messages like “bhai link bhejo” or “price kya hai”, not just your exact word.'
+                                : 'This automation uses Hinglish matching, which needs Pro. It keeps this setting unless you choose another option.'}
+                            </span>
+                          </button>
+                        )}
+                        {showMultilingualOption && (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={matchMode === 'multilingual'}
+                            disabled={!multilingualFlag}
+                            onClick={() => setMatchMode('multilingual')}
+                            className={`rb-option ${matchMode === 'multilingual' ? 'is-active' : ''}`}
+                          >
+                            <span className="rb-option-title">
+                              Multilingual matching {lockBadge(multilingualFlag, 'Pro')}
+                            </span>
+                            <span className="rb-option-desc">
+                              Hinglish plus Telugu, Tamil, Kannada and Malayalam.{' '}
+                              {multilingualFlag
+                                ? 'Matches messages like “link pampu” or “bhai link bhejo” too, in native script or Roman typing.'
+                                : 'This automation uses multilingual matching, which is not available right now. It keeps this setting unless you choose another option.'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                <section className="rb-extra" aria-labelledby="rb-extra-name">
+                  <h3 id="rb-extra-name">Name this automation</h3>
+                  <label className="sr-only" htmlFor="rb-automation-name">
+                    Name this automation
+                  </label>
+                  <input
+                    id="rb-automation-name"
+                    type="text"
+                    className="rb-input"
+                    placeholder="Filled in from your word"
+                    value={name}
+                    onChange={(e) => {
+                      nameTouchedRef.current = true;
+                      setName(e.target.value);
+                    }}
+                  />
+                  <p className="rb-help">
+                    Only you see this name. It fills in from your word until you change it.
+                  </p>
+                </section>
+
+                <section className="rb-extra rb-guide" aria-labelledby="rb-extra-guide">
+                  <h3 id="rb-extra-guide">How this automation works</h3>
+                  <p className="rb-help">{currentGuide.subtitle}</p>
+                  <div className="rb-guide-grid">
+                    {currentGuide.cards.map((item) => (
+                      <div key={item.title} className="rb-guide-card">
+                        <h4>{item.title}</h4>
+                        <p>{item.desc}</p>
+                      </div>
+                    ))}
                   </div>
-                  <div>
-                    <p style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem', color: 'var(--pgd-text1)' }}>How this rule works</p>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--pgd-text2)' }}>{currentGuide.subtitle}</p>
-                  </div>
-                </div>
-                <div className="rb-guide-grid">
-                  {currentGuide.cards.map((item) => (
-                    <div key={item.title} className="rb-guide-card">
-                      <p className="rb-guide-card-title">{item.title}</p>
-                      <p className="rb-guide-card-desc">{item.desc}</p>
-                    </div>
-                  ))}
-                </div>
+                </section>
               </div>
-
-            </div>
-
-            {/* Desktop preview */}
-            <div className="rb-preview-col">
-              <PhonePreview
-                triggerType={triggerType}
-                template={template}
-                keywords={keywords}
-                attachmentUrl={isPro&&showAttachmentInput?dmAttachmentUrl:''}
-                attachmentType={dmAttachmentType}
-                dmButtons={dmButtons}
-                captureEmailEnabled={captureEmailEnabled&&isStarterOrPro}
-                emailCapturePrompt={emailCapturePrompt}
-                emailCaptureSuccessMessage={emailCaptureSuccessMessage}
-                replyDelaySeconds={replyDelaySeconds}
-                publicCommentReplyEnabled={publicCommentReplyEnabled&&isPro}
-                publicCommentReplyTemplates={publicCommentReplyTemplates}
-              />
-            </div>
+            </details>
           </div>
-          {/* Sticky save bar */}
-          <div className="glass-strong rb-save-bar">
-            {error&&(
-              <div className="rb-save-error">
-                <AlertCircle size={16} aria-hidden="true"/>
-                <p role="alert">{error}</p>
-              </div>
-            )}
 
-            {!canSubmit() && missingRequirements().length > 0 && (
-              <p className="rb-save-missing" role="status">
-                Almost there — to {editing ? 'save' : 'create'} this flow: {missingRequirements().join(', ')}.
-              </p>
-            )}
+          <PhonePreview
+            triggerType={triggerType}
+            template={template}
+            keywords={kwInput.trim() ? [...keywords, kwInput.trim()] : keywords}
+            attachmentUrl={isPro && showAttachmentInput ? dmAttachmentUrl : ''}
+            attachmentType={dmAttachmentType}
+            dmButtons={dmButtons}
+            captureEmailEnabled={captureEmailEnabled && isStarterOrPro}
+            emailCapturePrompt={emailCapturePrompt}
+            emailCaptureSuccessMessage={emailCaptureSuccessMessage}
+            replyDelaySeconds={replyDelaySeconds}
+            publicCommentReplyEnabled={publicCommentReplyEnabled && isPro}
+            publicCommentReplyTemplates={publicCommentReplyTemplates}
+            askFollowBeforeDm={askFollowBeforeDm && isStarterOrPro}
+            anyCommentKeyword={anyCommentKeyword}
+          />
+        </div>
+
+        <div className="rb-save-bar">
+          {error && (
+            <p className="rb-save-error" role="alert">
+              <AlertCircle size={18} aria-hidden="true" /> {error}
+            </p>
+          )}
+          {attempted && !canSubmit() && missingRequirements().length > 0 && (
+            <p className="rb-save-missing" role="status">
+              Almost there: {missingRequirements().join(', ')}.
+            </p>
+          )}
+          <div className="rb-save-actions">
+            <button type="button" onClick={handleModalClose} className="rb-btn is-plain">
+              Cancel
+            </button>
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={loading || !canSubmit()}
-              className={`neon-btn rb-submit-btn ${canSubmit() ? '' : 'is-disabled'}`}
+              disabled={loading}
+              className="rb-btn is-main"
             >
               {loading ? (
-                <><RefreshCw size={16} className="animate-spin"/> {editing ? 'Saving...' : 'Creating rule...'}</>
+                <>
+                  <RefreshCw size={17} className="animate-spin" aria-hidden="true" />{' '}
+                  {editing ? 'Saving…' : 'Turning on…'}
+                </>
               ) : (
-                <><Check size={16} aria-hidden="true"/> {editing ? 'Save changes' : 'Create automation'}</>
+                <>
+                  <Check size={17} aria-hidden="true" /> {editing ? 'Save' : 'Turn on'}
+                </>
               )}
             </button>
           </div>
         </div>
-      )}
+      </div>
     </Modal>
   );
 };
-

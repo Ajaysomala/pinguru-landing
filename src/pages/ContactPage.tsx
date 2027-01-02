@@ -121,7 +121,7 @@ const ContactForm: React.FC = () => {
 const ContactPage: React.FC = () => (
   <LegalShell
     icon={<Mail size={24} />}
-    title="Contact"
+    title="Contact us"
     lastUpdated={LAST_UPDATED}
     intro="How to reach PinGuru for support, billing, privacy and grievances."
   >
@@ -131,12 +131,12 @@ const ContactPage: React.FC = () => (
       <div className="contact-paths">
         <Link to="/support" className="glass glass-hover lp-card contact-path">
           <LifeBuoy size={20} aria-hidden="true" />
-          <strong>Support Center</strong>
+          <strong>Support</strong>
           <span>Setup guides, troubleshooting and common questions.</span>
         </Link>
         <Link to="/refund-policy" className="glass glass-hover lp-card contact-path">
           <CreditCard size={20} aria-hidden="true" />
-          <strong>Billing &amp; refunds</strong>
+          <strong>Billing and refunds</strong>
           <span>Plan questions, cancellations and the 7-day refund window.</span>
         </Link>
         <Link to="/data-deletion" className="glass glass-hover lp-card contact-path">
@@ -157,7 +157,7 @@ const ContactPage: React.FC = () => (
     <section className="legal-section">
       <h2>3. Response time</h2>
       <p>We usually reply within 24 hours on weekdays. Sign-in and billing problems are handled first.</p>
-      <p>Common questions are answered in the <Link to="/support">Support Center</Link>.</p>
+      <p>Common questions are answered on the <Link to="/support">support page</Link>.</p>
     </section>
 
     <section className="legal-section">

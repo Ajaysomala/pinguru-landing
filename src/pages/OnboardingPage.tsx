@@ -5,6 +5,7 @@ import { updateOnboarding, getMe } from '../lib/api';
 import { useAuth } from '../App';
 import { BUSINESS_CATEGORIES } from '../lib/types';
 import '../styles/auth.css';
+import '../styles/connect.css';
 
 const steps = ['About you', 'Your work', 'Done'];
 
@@ -70,14 +71,14 @@ const OnboardingPage: React.FC = () => {
       state: step === 2 ? 'current' : 'todo',
     },
     {
-      title: 'Create your first flow',
-      note: 'A flow is your automatic reply setup: pick a keyword, write the DM, done.',
+      title: 'Create your first automation',
+      note: 'Pick a word people comment, write the DM, done.',
       state: 'todo',
     },
   ] as const;
 
   return (
-    <div className="pgc-auth pgc-page">
+    <div className="pgc-auth pgc-page clear-auth">
       {/* Showcase side: setup checklist */}
       <section className="pgc-auth-showcase" aria-label="Setup checklist">
         <div className="pgc-brand" aria-label="PinGuru">
@@ -256,13 +257,13 @@ const OnboardingPage: React.FC = () => {
               <h1 className="pgc-auth-heading">You're all set, {firstName}!</h1>
               <p className="pgc-auth-sub" style={{ marginBottom: 8 }}>
                 Taking you to your dashboard, where you can connect Instagram
-                and create your first flow…
+                and create your first automation…
               </p>
               <div
                 className="pgc-spinner"
                 role="status"
                 aria-label="Loading your dashboard"
-                style={{ margin: '14px auto 4px', borderColor: 'var(--pgc-track)', borderTopColor: 'var(--pgc-violet)' }}
+                style={{ margin: '14px auto 4px' }}
               />
             </div>
           )}

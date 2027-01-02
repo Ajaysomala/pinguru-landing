@@ -49,14 +49,14 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-slate-100 dark:bg-slate-950 px-4">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-center">
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Something went wrong</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">The app failed to load. Please reload once — if it keeps happening, contact support.</p>
+      <div className="min-h-dvh flex items-center justify-center bg-white px-4 [font-family:'Figtree',system-ui,sans-serif]">
+        <div className="max-w-md w-full bg-[#F1F3FB] rounded-[28px] p-8 sm:p-10 text-center">
+          <h1 className="text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-[#0E1433] [font-family:'Bricolage_Grotesque','Figtree',system-ui,sans-serif]">Something went wrong</h1>
+          <p className="text-[17px] leading-relaxed text-[#434A6B] mt-3 [font-family:'Figtree',system-ui,sans-serif]">The app failed to load. Please reload once — if it keeps happening, contact support.</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-4 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-semibold hover:from-indigo-500 hover:to-purple-500 transition-all shadow-lg shadow-purple-600/20"
+            className="mt-6 inline-flex items-center justify-center min-h-[52px] px-7 py-3 rounded-[14px] bg-[#1F3FE0] text-white text-[17px] font-bold hover:bg-[#142A9C] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1F3FE0]"
           >
             Reload app
           </button>
@@ -94,15 +94,15 @@ class RouteErrorBoundary extends React.Component<
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div className="p-8 bg-white dark:bg-[#121218]/90 border border-rose-500/30 rounded-2xl text-center space-y-4 max-w-lg mx-auto my-12 shadow-xl">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">This page hit a problem</h2>
-        <p className="text-sm text-slate-600 dark:text-zinc-300">
+      <div className="bg-[#FDECEA] rounded-[28px] p-8 sm:p-10 text-center max-w-lg mx-auto my-12 [font-family:'Figtree',system-ui,sans-serif]">
+        <h2 className="text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-[#0E1433] [font-family:'Bricolage_Grotesque','Figtree',system-ui,sans-serif]">This page hit a problem</h2>
+        <p className="text-[17px] leading-relaxed text-[#434A6B] mt-3 [font-family:'Figtree',system-ui,sans-serif]">
           The rest of PinGuru still works — use the navigation, or try loading this page again.
         </p>
         <button
           type="button"
           onClick={() => this.setState({ hasError: false })}
-          className="min-h-[44px] px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-semibold rounded-xl shadow-md transition-all cursor-pointer"
+          className="mt-6 inline-flex items-center justify-center min-h-[52px] px-7 py-3 rounded-[14px] bg-[#1F3FE0] text-white text-[17px] font-bold hover:bg-[#142A9C] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1F3FE0]"
         >
           Try again
         </button>
@@ -254,10 +254,10 @@ const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 // ── Route guards ──────────────────────────────────────────────────────────────
 
 const Spinner = () => (
-  <div className="min-h-dvh flex items-center justify-center bg-slate-100 dark:bg-slate-950" role="status" aria-label="Loading PinGuru">
+  <div className="min-h-dvh flex items-center justify-center bg-white" role="status" aria-label="Loading PinGuru">
     <div className="flex flex-col items-center gap-3">
-      <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
-      <p className="text-sm text-slate-600 dark:text-slate-300">Loading PinGuru...</p>
+      <div className="w-10 h-10 border-4 border-[#B9C7FF] border-t-[#1F3FE0] rounded-full animate-spin" />
+      <p className="text-[17px] font-semibold text-[#434A6B] [font-family:'Figtree',system-ui,sans-serif]">Loading PinGuru…</p>
     </div>
   </div>
 );
@@ -266,19 +266,19 @@ const AuthErrorScreen: React.FC = () => {
   const { authError, refresh } = useAuth();
   const [retrying, setRetrying] = useState(false);
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-slate-100 dark:bg-slate-950 px-4">
-      <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-center space-y-3">
-        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Can&apos;t reach PinGuru right now</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+    <div className="min-h-dvh flex items-center justify-center bg-white px-4 [font-family:'Figtree',system-ui,sans-serif]">
+      <div className="max-w-md w-full bg-[#F1F3FB] rounded-[28px] p-8 sm:p-10 text-center">
+        <h1 className="text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-[#0E1433] [font-family:'Bricolage_Grotesque','Figtree',system-ui,sans-serif]">Can&apos;t reach PinGuru right now</h1>
+        <p className="text-[17px] leading-relaxed text-[#434A6B] mt-3 [font-family:'Figtree',system-ui,sans-serif]">
           {authError || 'Our servers did not respond. You have not been signed out — please try again in a moment.'}
         </p>
         <button
           type="button"
           disabled={retrying}
           onClick={async () => { setRetrying(true); await refresh(); setRetrying(false); }}
-          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+          className="mt-6 inline-flex items-center justify-center min-h-[52px] px-7 py-3 rounded-[14px] bg-[#1F3FE0] text-white text-[17px] font-bold hover:bg-[#142A9C] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1F3FE0] disabled:opacity-60"
         >
-          {retrying ? 'Retrying...' : 'Try again'}
+          {retrying ? 'Trying again…' : 'Try again'}
         </button>
       </div>
     </div>
@@ -393,18 +393,18 @@ const Page: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 // Friendly 404 — clear next steps instead of a silent redirect home.
 const NotFoundPage: React.FC = () => (
-  <main className="page-shell flex min-h-[80vh] items-center justify-center py-16">
-    <section className="glass glass-strong w-full max-w-xl rounded-3xl p-8 text-center sm:p-12" aria-labelledby="not-found-title">
-      <p className="gradient-text text-6xl font-extrabold tracking-tight sm:text-7xl" aria-hidden="true">404</p>
-      <h1 id="not-found-title" className="page-title mt-4">This page took a wrong turn</h1>
-      <p className="page-subtitle mt-3">
+  <main className="flex min-h-[80dvh] items-center justify-center bg-white px-4 py-16 [font-family:'Figtree',system-ui,sans-serif]">
+    <section className="w-full max-w-xl rounded-[32px] bg-[#E9EEFF] p-8 text-center sm:p-12" aria-labelledby="not-found-title">
+      <p className="text-7xl font-extrabold tracking-[-0.03em] text-[#1F3FE0] sm:text-8xl [font-family:'Bricolage_Grotesque','Figtree',system-ui,sans-serif]" aria-hidden="true">404</p>
+      <h1 id="not-found-title" className="mt-4 text-[36px] leading-[1.08] font-extrabold tracking-[-0.03em] text-[#0E1433] sm:text-[44px] [font-family:'Bricolage_Grotesque','Figtree',system-ui,sans-serif]">This page took a wrong turn</h1>
+      <p className="mt-4 text-[18px] leading-relaxed text-[#434A6B]">
         The link may be old, or the page may have moved. Your automations are safe —
         pick a place below to keep going.
       </p>
       <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-        <Link to="/" className="neon-btn">Go to homepage</Link>
-        <Link to="/dashboard" className="ghost-btn">Open dashboard</Link>
-        <Link to="/support" className="ghost-btn">Get help</Link>
+        <Link to="/" className="inline-flex min-h-[52px] items-center justify-center rounded-[14px] bg-[#1F3FE0] px-7 text-[17px] font-bold text-white no-underline transition-colors hover:bg-[#142A9C] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1F3FE0]">Go to homepage</Link>
+        <Link to="/dashboard" className="inline-flex min-h-[52px] items-center justify-center rounded-[14px] bg-white px-7 text-[17px] font-bold text-[#1F3FE0] no-underline transition-colors hover:bg-[#B9C7FF] hover:text-[#142A9C] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1F3FE0]">Open dashboard</Link>
+        <Link to="/support" className="inline-flex min-h-[52px] items-center justify-center rounded-[14px] bg-white px-7 text-[17px] font-bold text-[#1F3FE0] no-underline transition-colors hover:bg-[#B9C7FF] hover:text-[#142A9C] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#1F3FE0]">Get help</Link>
       </div>
     </section>
   </main>

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Settings,
   User,
   ShieldCheck,
   CreditCard,
@@ -140,11 +139,11 @@ export const SettingsPage: React.FC = () => {
   const initials = (displayName.slice(0, 2) || 'PG').toUpperCase();
   const activePlan = String(planStatus?.current_plan || user?.plan || '').toLowerCase();
   const planSummary = activePlan === 'pro'
-    ? { flows: 'Unlimited flows', contacts: 'Unlimited contacts' }
+    ? { flows: 'Unlimited automations', contacts: 'Unlimited contacts' }
     : activePlan === 'starter'
-      ? { flows: '15 automation flows', contacts: 'Unlimited contacts' }
+      ? { flows: '15 automations', contacts: 'Unlimited contacts' }
       : activePlan === 'free'
-        ? { flows: '5 automation flows', contacts: '500 contacts' }
+        ? { flows: '5 automations', contacts: '500 contacts' }
         : null;
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: typeof User }> = [
@@ -155,7 +154,7 @@ export const SettingsPage: React.FC = () => {
       ? [{ id: 'whatsapp' as SettingsTab, label: 'WhatsApp', icon: MessageCircle }]
       : []),
     { id: 'compliance', label: 'Compliance', icon: ShieldCheck },
-    { id: 'billing', label: 'Plan & billing', icon: CreditCard },
+    { id: 'billing', label: 'Plan and billing', icon: CreditCard },
     { id: 'danger', label: 'Danger zone', icon: TriangleAlert },
   ];
 
@@ -170,13 +169,8 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <h1 className="page-title settings-title">
-          <span className="settings-title-icon"><Settings size={20} aria-hidden="true" /></span>
-          Settings
-        </h1>
-        <p className="page-subtitle">
-          Your profile, security, plan and account controls — grouped so you can find things fast.
-        </p>
+        <h1 className="page-title settings-title">Settings</h1>
+        <p className="page-subtitle">Your profile, security, plan and account.</p>
       </div>
 
       <div className="settings-layout">
@@ -420,7 +414,7 @@ export const SettingsPage: React.FC = () => {
               className="glass settings-card"
             >
               <div className="settings-card-head">
-                <h2>Compliance &amp; safety</h2>
+                <h2>Compliance and safety</h2>
                 <p>How PinGuru keeps your account within Meta’s messaging rules.</p>
               </div>
               <div className="settings-notice" role="status">
@@ -428,9 +422,9 @@ export const SettingsPage: React.FC = () => {
                 you set here would be saved, so we don’t pretend otherwise. They’re on the roadmap.
               </div>
               <ul className="settings-bullets">
-                <li>Automations only reply to user-initiated triggers (DMs, comments, story replies) inside Meta’s 24-hour messaging window.</li>
+                <li>Automations only reply to people who message or comment first, inside Meta’s 24-hour messaging window.</li>
                 <li>Outbound volume is rate-limited server-side to stay within Instagram hourly limits.</li>
-                <li>You can pause any rule instantly from the Automations page if a campaign needs to stop.</li>
+                <li>You can pause any automation instantly from the Automations page if a campaign needs to stop.</li>
               </ul>
               <div className="settings-card-actions">
                 <button
@@ -454,7 +448,7 @@ export const SettingsPage: React.FC = () => {
             >
               <div className="settings-card-head settings-card-head-row">
                 <div>
-                  <h2>Plan &amp; billing</h2>
+                  <h2>Plan and billing</h2>
                   <p>Your current plan at a glance.</p>
                 </div>
                 <button
@@ -462,7 +456,7 @@ export const SettingsPage: React.FC = () => {
                   onClick={() => navigate('/billing')}
                   className="neon-btn settings-small-btn is-primary"
                 >
-                  Manage in Billing
+                  See your plan
                 </button>
               </div>
               {planError && (
@@ -482,7 +476,7 @@ export const SettingsPage: React.FC = () => {
                   <span className="settings-row-value">Unlimited on every plan</span>
                 </li>
                 <li className="settings-row">
-                  <span className="settings-row-label">Automation flows</span>
+                  <span className="settings-row-label">Automations</span>
                   <span className="settings-row-value">{planSummary?.flows ?? '—'}</span>
                 </li>
                 <li className="settings-row">
@@ -516,7 +510,7 @@ export const SettingsPage: React.FC = () => {
                   <div>
                     <p className="settings-row-title">Disconnect Instagram</p>
                     <p className="settings-row-desc">
-                      Pauses every automation until you reconnect. Your flows and contacts stay saved.
+                      Pauses every automation until you reconnect. Your automations and people stay saved.
                     </p>
                   </div>
                   <button
@@ -550,7 +544,7 @@ export const SettingsPage: React.FC = () => {
                     <p className="settings-row-desc">
                       {deletionRequested
                         ? 'Deletion requested. We’ll process it and email you when it’s done.'
-                        : 'Request permanent deletion of your account, flows and contacts. Read how deletion works on our data deletion page first.'}
+                        : 'Request permanent deletion of your account, automations and people. Read how deletion works on our data deletion page first.'}
                     </p>
                   </div>
                   <div className="settings-danger-actions">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, MessageSquare, RefreshCw, Users, Zap } from 'lucide-react';
+import { Check, RefreshCw, Users, Zap } from 'lucide-react';
 
 export interface BillingPlan {
   id: 'free' | 'starter' | 'pro';
@@ -54,11 +54,9 @@ export const PlanCard: React.FC<PlanCardProps> = ({
   const price = cyclePrice ?? plan.priceInr;
   return (
     <article
-      className={`glass glass-hover plan-card ${plan.popular && !isCurrent ? 'popular' : ''} ${isCurrent ? 'current' : ''}`}
+      className={`glass glass-hover plan-card ${plan.popular ? 'popular' : ''} ${isCurrent ? 'current' : ''}`}
       aria-label={`${plan.name} plan${isCurrent ? ' (your current plan)' : ''}`}
     >
-      {isCurrent && <div className="plan-badge current-badge">Your current plan</div>}
-      {plan.popular && !isCurrent && <div className="plan-badge">Most popular</div>}
       {pending && <div className="plan-badge plan-badge-pending">Payment pending</div>}
 
       <h3 className="plan-name">{plan.name}</h3>
@@ -88,10 +86,6 @@ export const PlanCard: React.FC<PlanCardProps> = ({
           <Zap size={14} aria-hidden="true" />
           <span>{plan.ruleLimit}</span>
         </div>
-        <div className="plan-highlight">
-          <MessageSquare size={14} aria-hidden="true" />
-          <span>{plan.dmLimit}</span>
-        </div>
         {contactsLimit && (
           <div className="plan-highlight">
             <Users size={14} aria-hidden="true" />
@@ -117,7 +111,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({
         </button>
       ) : isCurrent ? (
         <button type="button" disabled className="ghost-btn plan-btn is-current" aria-disabled="true">
-          <Check size={15} aria-hidden="true" /> Current plan
+          <Check size={15} aria-hidden="true" /> Your plan
         </button>
       ) : isUpgrade ? (
         <button
@@ -134,7 +128,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({
           ) : checkoutPending ? (
             'Checkout pending'
           ) : (
-            `Upgrade to ${plan.name}`
+            `Move to ${plan.name}`
           )}
         </button>
       ) : (

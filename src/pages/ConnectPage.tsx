@@ -168,7 +168,7 @@ export const ConnectPage: React.FC = () => {
     },
     {
       title: 'Your automations go live',
-      desc: 'Come back here, create a flow, and PinGuru starts replying to comments and DMs for you.',
+      desc: 'Come back here, create an automation, and PinGuru starts replying to comments and DMs for you.',
       done: connected,
     },
   ];
@@ -177,13 +177,9 @@ export const ConnectPage: React.FC = () => {
     <div className="connect-page">
       <div className="connect-header">
         <div>
-          <h1 className="page-title connect-title">
-            <span className="connect-title-icon"><Instagram size={20} aria-hidden="true" /></span>
-            Connect Instagram
-          </h1>
+          <h1 className="page-title connect-title">Connect Instagram</h1>
           <p className="page-subtitle">
-            One secure connection through Meta, and PinGuru can reply to your
-            comments and DMs automatically.
+            One secure connection through Meta, and PinGuru can reply for you.
           </p>
         </div>
         <span className={`chip connect-status-chip ${connected ? 'is-connected' : ''}`}>
@@ -276,7 +272,7 @@ export const ConnectPage: React.FC = () => {
         </div>
         {connected && (
           <p className="help-text connect-disconnect-note">
-            Disconnecting pauses every automation until you reconnect. Your flows and contacts stay saved.
+            Disconnecting pauses every automation until you reconnect. Your automations and people stay saved.
           </p>
         )}
       </section>
